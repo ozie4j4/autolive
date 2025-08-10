@@ -1,0 +1,1618 @@
+{% extends "base.html" %}
+{% block extra_css %}
+<style>
+    :root {
+        --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        --success-gradient: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+        --warning-gradient: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        --info-gradient: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+    }
+    .upload-zone {
+        border: 3px dashed #007bff;
+        border-radius: 15px;
+        background: linear-gradient(45deg, #f8f9fa, #e9ecef);
+        transition: all 0.3s ease;
+        min-height: 200px;
+        cursor: pointer;
+    }
+    .upload-zone:hover {
+        border-color: #0056b3;
+        background: linear-gradient(45deg, #e3f2fd, #bbdefb);
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(0,123,255,0.2);
+    }
+    .upload-zone.drag-over {
+        border-color: #28a745;
+        background: linear-gradient(45deg, #d4edda, #c3e6cb);
+        box-shadow: 0 0 20px rgba(40,167,69,0.3);
+    }
+    .stats-card {
+        background: var(--primary-gradient);
+        color: white;
+        border-radius: 15px;
+        transition: transform 0.3s ease;
+    }
+    .stats-card:hover {
+        transform: translateY(-5px);
+    }
+    .stats-card.success { background: var(--success-gradient); }
+    .stats-card.warning { background: var(--warning-gradient); }
+    .stats-card.info { background: var(--info-gradient); }
+    .file-card {
+        transition: all 0.3s ease;
+        cursor: pointer;
+        border-radius: 12px;
+        overflow: hidden;
+    }
+    .file-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+    }
+    .file-card.selected {
+        border: 3px solid #007bff;
+        background: linear-gradient(45deg, #e3f2fd, #bbdefb);
+    }
+    .file-thumbnail {
+        width: 100%;
+        height: 150px;
+        object-fit: cover;
+        border-radius: 8px;
+    }
+    .upload-progress {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        width: 350px;
+        z-index: 1050;
+        border-radius: 15px;
+        box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+    }
+    .search-box {
+        border-radius: 25px;
+        border: 2px solid #e9ecef;
+        transition: all 0.3s ease;
+    }
+    .search-box:focus {
+        border-color: #007bff;
+        box-shadow: 0 0 0 0.2rem rgba(0,123,255,0.25);
+    }
+    .filter-badge {
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+    .filter-badge:hover {
+        transform: scale(1.05);
+    }
+    .gallery-container {
+        min-height: 400px;
+    }
+    .action-buttons {
+        position: sticky;
+        top: 20px;
+        z-index: 100;
+        background: rgba(255,255,255,0.95);
+        backdrop-filter: blur(10px);
+        border-radius: 15px;
+        padding: 10px;
+        margin-bottom: 20px;
+    }
+    .preview-modal .modal-content {
+        border-radius: 15px;
+        overflow: hidden;
+    }
+    .metadata-form {
+        background: #f8f9fa;
+        border-radius: 10px;
+        padding: 20px;
+    }
+    .navbar-brand {
+        color: #fff !important;
+    }
+    .card-header {
+        background: var(--primary-gradient) !important;
+        color: white !important;
+    }
+    .api-key-input {
+        font-family: monospace;
+    }
+</style>
+{% endblock %}
+{% block content %}
+<!-- Streaming Status Banner -->
+<div class="row mb-3">
+    <div class="col-12">
+        <div class="alert alert-info d-flex justify-content-between align-items-center">
+            <div>
+                <i class="fas fa-broadcast-tower me-2"></i>
+                <strong>Streaming Status:</strong> 
+                <span id="streaming-status" class="status-idle">Loading...</span>
+            </div>
+            <div>
+                <small class="text-muted">Last updated: <span id="last-updated">--</span></small>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Stats Overview -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card stats-card text-center">
+            <div class="card-body">
+                <i class="fas fa-video fa-2x mb-2"></i>
+                <h3 id="totalVideosCount">0</h3>
+                <p class="mb-0">Total Videos</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stats-card success text-center">
+            <div class="card-body">
+                <i class="fas fa-images fa-2x mb-2"></i>
+                <h3 id="totalThumbnailsCount">0</h3>
+                <p class="mb-0">Thumbnails</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stats-card info text-center">
+            <div class="card-body">
+                <i class="fas fa-hdd fa-2x mb-2"></i>
+                <h3 id="totalSizeCount">0 MB</h3>
+                <p class="mb-0">Total Size</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stats-card warning text-center">
+            <div class="card-body">
+                <i class="fas fa-check-circle fa-2x mb-2"></i>
+                <h3 id="selectedCount">0</h3>
+                <p class="mb-0">Selected</p>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Upload Section -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card shadow-sm">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-upload"></i> Upload Files</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <!-- Direct Upload -->
+                    <div class="col-md-8">
+                        <div class="upload-zone d-flex flex-column align-items-center justify-content-center p-4" 
+                             id="uploadZone">
+                            <i class="fas fa-cloud-upload-alt fa-4x text-primary mb-3"></i>
+                            <h5 class="text-primary">Drag & Drop Files Here</h5>
+                            <p class="text-muted mb-3">or click to browse multiple files</p>
+                            <small class="text-muted">Support: MP4, AVI, MOV, MKV, JPG, PNG, GIF (Max 1GB each)</small>
+                            <input type="file" id="fileInput" multiple accept=".mp4,.avi,.mov,.mkv,.jpg,.jpeg,.png,.gif" style="display: none;">
+                        </div>
+                    </div>
+                    <!-- Upload Options -->
+                    <div class="col-md-4">
+                        <h6><i class="fas fa-cogs"></i> Upload Options</h6>
+                        <div class="mb-3">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="autoThumbnail" checked>
+                                <label class="form-check-label" for="autoThumbnail">
+                                    <i class="fas fa-magic text-warning"></i> Auto-generate thumbnails
+                                </label>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="autoOptimize">
+                                <label class="form-check-label" for="autoOptimize">
+                                    <i class="fas fa-rocket text-info"></i> Optimize for streaming
+                                </label>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="autoMatch" checked>
+                                <label class="form-check-label" for="autoMatch">
+                                    <i class="fas fa-link text-success"></i> Auto-match thumbnails
+                                </label>
+                            </div>
+                        </div>
+                        <hr>
+                        <div class="d-grid gap-2">
+                            <button class="btn btn-outline-primary" id="showBulkUploadModalBtn">
+                                <i class="fas fa-folder-plus"></i> Bulk Upload Folder
+                            </button>
+                            <button class="btn btn-outline-success" id="showGoogleDriveModalBtn">
+                                <i class="fab fa-google-drive"></i> Import from Drive
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Gallery Management -->
+<div class="row">
+    <div class="col-12">
+        <div class="card shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-images"></i> Media Gallery</h5>
+                <div class="d-flex align-items-center gap-3">
+                    <div class="input-group" style="width: 300px;">
+                        <input type="text" class="form-control search-box" id="gallerySearch" placeholder="Search files..." style="border-radius: 25px 0 0 25px;">
+                        <button class="btn btn-light" id="clearSearchBtn">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <!-- Action Buttons (Sticky) -->
+            <div class="action-buttons">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="badge bg-primary filter-badge me-2" data-filter="all" id="filterAllBtn">
+                            <i class="fas fa-th"></i> All (<span id="allCount">0</span>)
+                        </span>
+                        <span class="badge bg-info filter-badge me-2" data-filter="videos" id="filterVideosBtn">
+                            <i class="fas fa-video"></i> Videos (<span id="videosCount">0</span>)
+                        </span>
+                        <span class="badge bg-success filter-badge me-2" data-filter="images" id="filterImagesBtn">
+                            <i class="fas fa-image"></i> Images (<span id="imagesCount">0</span>)
+                        </span>
+                        <span class="badge bg-warning filter-badge" data-filter="unmatched" id="filterUnmatchedBtn">
+                            <i class="fas fa-unlink"></i> Unmatched (<span id="unmatchedCount">0</span>)
+                        </span>
+                    </div>
+                    <div>
+                        <button class="btn btn-outline-primary btn-sm" id="selectAllBtn">
+                            <i class="fas fa-check-square"></i> Select All
+                        </button>
+                        <button class="btn btn-outline-secondary btn-sm" id="clearSelectionBtn">
+                            <i class="fas fa-square"></i> Clear
+                        </button>
+                        <button class="btn btn-warning btn-sm" id="autoMatchSelectedBtn">
+                            <i class="fas fa-magic"></i> Auto-Match
+                        </button>
+                        <button class="btn btn-danger btn-sm" id="deleteSelectedBtn">
+                            <i class="fas fa-trash"></i> Delete
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <div id="galleryContainer" class="row g-3 gallery-container">
+                    <div class="col-12 text-center py-5">
+                        <i class="fas fa-images fa-4x text-muted mb-3"></i>
+                        <h5 class="text-muted">No files uploaded yet</h5>
+                        <p class="text-muted">Upload videos and images to get started with your auto-live streams</p>
+                        <button class="btn btn-primary" id="uploadFirstFilesBtn">
+                            <i class="fas fa-upload"></i> Upload Your First Files
+                        </button>
+                    </div>
+                </div>
+                <nav aria-label="Gallery pagination" class="mt-4">
+                    <ul class="pagination justify-content-center" id="galleryPagination"></ul>
+                </nav>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Upload Progress Toast -->
+<div class="upload-progress" id="uploadProgress" style="display: none;">
+    <div class="card">
+        <div class="card-header text-white bg-primary">
+            <h6 class="mb-0"><i class="fas fa-upload"></i> Uploading Files</h6>
+        </div>
+        <div class="card-body">
+            <div class="progress mb-2" style="height: 20px;">
+                <div class="progress-bar progress-bar-striped progress-bar-animated" id="uploadProgressBar" style="width: 0%">0%</div>
+            </div>
+            <div class="d-flex justify-content-between">
+                <small class="text-muted">
+                    <span id="uploadCurrent">0</span> of <span id="uploadTotal">0</span> files
+                </small>
+                <small class="text-muted" id="uploadSpeed">0 MB/s</small>
+            </div>
+            <div class="mt-2">
+                <small class="text-muted" id="uploadCurrentFile">Preparing...</small>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- File Preview Modal -->
+<div class="modal fade" id="filePreviewModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content preview-modal">
+            <div class="modal-header">
+                <h5 class="modal-title" id="previewTitle">File Preview</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center">
+                <div id="previewContent"></div>
+                <div class="metadata-form mt-4">
+                    <h6><i class="fas fa-edit"></i> Edit Metadata</h6>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <label class="form-label">Title</label>
+                            <input type="text" class="form-control" id="editTitle" placeholder="Enter title">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Tags</label>
+                            <input type="text" class="form-control" id="editTags" placeholder="tag1, tag2, tag3">
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <label class="form-label">Description</label>
+                        <textarea class="form-control" id="editDescription" rows="3" placeholder="Enter description"></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" id="saveMetadataBtn">
+                    <i class="fas fa-save"></i> Save Changes
+                </button>
+                <button type="button" class="btn btn-danger" id="deleteCurrentFileBtn">
+                    <i class="fas fa-trash"></i> Delete File
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Bulk Upload Modal -->
+<div class="modal fade" id="bulkUploadModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="fas fa-folder-plus"></i> Bulk Upload Folder</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle"></i>
+                    <strong>Folder Upload:</strong> Select a folder to upload all videos and images inside it.
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Select Folder</label>
+                    <input type="file" class="form-control" id="folderInput" webkitdirectory multiple>
+                </div>
+                <div id="folderPreview" style="max-height: 200px; overflow-y: auto;"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="uploadFolderBtn" disabled>
+                    <i class="fas fa-upload"></i> Upload Folder
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Google Drive API Key Modal -->
+<div class="modal fade" id="googleDriveApiKeyModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="fab fa-google-drive"></i> Google Drive API Key</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i>
+                    <strong>Google Drive API Key Required</strong>
+                    <p class="mb-2">To import files from Google Drive, you need to set up a Google Drive API key.</p>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Google Drive API Key</label>
+                    <input type="password" class="form-control api-key-input" id="gdriveApiKey" placeholder="Enter your Google Drive API key">
+                    <div class="form-text">
+                        You can get your API key from the 
+                        <a href="https://console.cloud.google.com/apis/credentials" target="_blank">Google Cloud Console</a>
+                    </div>
+                </div>
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="showApiKey">
+                    <label class="form-check-label" for="showApiKey">Show API Key</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-success" id="saveGdriveApiKeyBtn">
+                    <i class="fas fa-save"></i> Save API Key
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Google Drive Import Modal -->
+<div class="modal fade" id="googleDriveImportModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="fab fa-google-drive"></i> Import from Google Drive</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Google Drive URL</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="fas fa-link"></i></span>
+                        <input type="text" class="form-control" id="gdriveUrl" 
+                               placeholder="https://drive.google.com/file/d/...">
+                    </div>
+                    <div class="form-text">Paste any Google Drive file or folder URL</div>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">Import Options</label>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="gdriveAutoThumbnail" checked>
+                        <label class="form-check-label" for="gdriveAutoThumbnail">
+                            Auto-generate thumbnails for videos
+                        </label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="gdriveAutoMatch" checked>
+                        <label class="form-check-label" for="gdriveAutoMatch">
+                            Auto-match thumbnails with videos
+                        </label>
+                    </div>
+                </div>
+                
+                <div class="alert alert-info">
+                    <h6 class="mb-2"><i class="fas fa-lightbulb me-2"></i>Tips:</h6>
+                    <ul class="text-start small mb-0">
+                        <li>Make sure your file is set to "Anyone with the link can view"</li>
+                        <li>Supported formats: MP4, AVI, MOV, MKV, JPG, PNG, GIF</li>
+                        <li>Maximum file size: 1GB</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-success" id="importFromGdriveBtn">
+                    <i class="fas fa-download"></i> Import
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Progress Modal for Google Drive Import -->
+<div class="modal fade" id="gdriveProgressModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">
+                    <i class="fab fa-google-drive me-2"></i>
+                    Importing from Google Drive
+                </h5>
+            </div>
+            <div class="modal-body text-center">
+                <div class="mb-4">
+                    <div class="rounded-circle bg-success d-inline-flex align-items-center justify-content-center mb-3" style="width: 64px; height: 64px; opacity: 0.1;">
+                        <i id="gdriveProgressIcon" class="fab fa-google-drive text-success" style="font-size: 24px;"></i>
+                    </div>
+                    <p id="gdriveProgressStatus" class="mb-2">Processing Google Drive link...</p>
+                    <small id="gdriveProgressDetails" class="text-muted"></small>
+                </div>
+                <div class="progress mb-3" style="height: 8px;">
+                    <div id="gdriveProgressBar" class="progress-bar bg-success progress-bar-striped progress-bar-animated" style="width: 0%"></div>
+                </div>
+                <p class="text-muted small">
+                    <i class="fas fa-info-circle me-1"></i>
+                    Please wait while we import your file. Large files may take several minutes.
+                </p>
+                <button class="btn btn-sm btn-danger" id="cancelImportBtn">
+                    <i class="fas fa-times"></i> Cancel Import
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+// Global variables
+let uploadedFiles = [];
+let selectedFiles = [];
+let currentFilter = 'all';
+let currentPage = 1;
+const filesPerPage = 12;
+let currentPreviewFile = null;
+let uploadStats = { total: 0, uploaded: 0, startTime: null, totalSize: 0 };
+let gdriveImportAbortController = null;
+let gdriveApiKey = null;
+
+// Initialize page
+document.addEventListener('DOMContentLoaded', () => {
+    setupUploadZone();
+    loadUploadedFiles();
+    setupSearchFilters();
+    setupFolderInput();
+    updateLastUpdated();
+    checkGdriveApiKey();
+    
+    // Setup event listeners
+    document.getElementById('showBulkUploadModalBtn').addEventListener('click', showBulkUploadModal);
+    document.getElementById('showGoogleDriveModalBtn').addEventListener('click', showGoogleDriveImportModal);
+    document.getElementById('clearSearchBtn').addEventListener('click', clearSearch);
+    document.getElementById('filterAllBtn').addEventListener('click', () => setFilter('all'));
+    document.getElementById('filterVideosBtn').addEventListener('click', () => setFilter('videos'));
+    document.getElementById('filterImagesBtn').addEventListener('click', () => setFilter('images'));
+    document.getElementById('filterUnmatchedBtn').addEventListener('click', () => setFilter('unmatched'));
+    document.getElementById('selectAllBtn').addEventListener('click', selectAll);
+    document.getElementById('clearSelectionBtn').addEventListener('click', clearSelection);
+    document.getElementById('autoMatchSelectedBtn').addEventListener('click', autoMatchSelected);
+    document.getElementById('deleteSelectedBtn').addEventListener('click', deleteSelected);
+    document.getElementById('uploadFirstFilesBtn').addEventListener('click', () => document.getElementById('fileInput').click());
+    document.getElementById('saveMetadataBtn').addEventListener('click', saveMetadata);
+    document.getElementById('deleteCurrentFileBtn').addEventListener('click', deleteCurrentFile);
+    document.getElementById('uploadFolderBtn').addEventListener('click', uploadFolder);
+    document.getElementById('saveGdriveApiKeyBtn').addEventListener('click', saveGdriveApiKey);
+    document.getElementById('showApiKey').addEventListener('change', toggleApiKeyVisibility);
+    document.getElementById('importFromGdriveBtn').addEventListener('click', importFromGdrive);
+    document.getElementById('cancelImportBtn').addEventListener('click', cancelGdriveImport);
+});
+
+// Status update
+const updateStatus = (status) => {
+    const statusElement = document.getElementById('streaming-status');
+    if (statusElement) {
+        statusElement.textContent = status.active ? 'ACTIVE' : 'IDLE';
+        statusElement.className = status.active ? 'status-active' : 'status-idle';
+    }
+    updateLastUpdated();
+};
+
+const updateLastUpdated = () => {
+    const lastUpdatedElement = document.getElementById('last-updated');
+    if (lastUpdatedElement) {
+        lastUpdatedElement.textContent = new Date().toLocaleTimeString();
+    }
+};
+
+// Search and filter setup
+const setupSearchFilters = () => {
+    const gallerySearch = document.getElementById('gallerySearch');
+    if (gallerySearch) {
+        gallerySearch.addEventListener('input', () => {
+            currentPage = 1;
+            renderGallery();
+        });
+    }
+};
+
+const clearSearch = () => {
+    const gallerySearch = document.getElementById('gallerySearch');
+    if (gallerySearch) {
+        gallerySearch.value = '';
+    }
+    currentPage = 1;
+    renderGallery();
+};
+
+// Upload Zone Setup
+const setupUploadZone = () => {
+    const uploadZone = document.getElementById('uploadZone');
+    const fileInput = document.getElementById('fileInput');
+    
+    if (!uploadZone || !fileInput) return;
+    
+    uploadZone.addEventListener('click', () => fileInput.click());
+    uploadZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadZone.classList.add('drag-over');
+    });
+    uploadZone.addEventListener('dragleave', () => {
+        uploadZone.classList.remove('drag-over');
+    });
+    uploadZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadZone.classList.remove('drag-over');
+        handleFileUpload(Array.from(e.dataTransfer.files));
+    });
+    fileInput.addEventListener('change', (e) => {
+        handleFileUpload(Array.from(e.target.files));
+        e.target.value = '';
+    });
+};
+
+// Handle file upload
+const handleFileUpload = async (files) => {
+    if (!files.length) return;
+    
+    const maxSize = 1024 * 1024 * 1024; // 1GB
+    const validFiles = files.filter(file => {
+        const isVideo = /\.(mp4|avi|mov|mkv|flv|webm)$/i.test(file.name);
+        const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(file.name);
+        const sizeOk = file.size <= maxSize;
+        if (!sizeOk) {
+            showToast('error', `File ${file.name} exceeds 1GB limit`);
+            return false;
+        }
+        return isVideo || isImage;
+    });
+    
+    if (!validFiles.length) {
+        showToast('error', 'No valid files selected. Supported formats: MP4, AVI, MOV, MKV, JPG, PNG, GIF');
+        return;
+    }
+    
+    showUploadProgress(validFiles.length);
+    uploadStats = { 
+        total: validFiles.length, 
+        uploaded: 0, 
+        startTime: Date.now(), 
+        totalSize: validFiles.reduce((acc, file) => acc + file.size, 0) 
+    };
+    
+    for (let i = 0; i < validFiles.length; i++) {
+        await uploadFile(validFiles[i], i + 1, validFiles.length);
+    }
+    
+    hideUploadProgress();
+    await loadUploadedFiles();
+};
+
+// Upload single file
+const uploadFile = async (file, current, total) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('auto_thumbnail', document.getElementById('autoThumbnail')?.checked || false);
+    formData.append('auto_optimize', document.getElementById('autoOptimize')?.checked || false);
+    formData.append('auto_match', document.getElementById('autoMatch')?.checked || false);
+    
+    try {
+        updateUploadProgress(current, total, `Uploading ${file.name}...`);
+        const response = await fetch('/api/upload', {
+            method: 'POST',
+            body: formData
+        });
+        
+        const result = await response.json();
+        if (result.success) {
+            uploadStats.uploaded++;
+        } else {
+            showToast('error', `Upload failed for ${file.name}: ${result.error}`);
+        }
+    } catch (error) {
+        showToast('error', `Upload error for ${file.name}: ${error.message}`);
+    }
+};
+
+// Upload progress handling
+const showUploadProgress = (total) => {
+    const uploadProgress = document.getElementById('uploadProgress');
+    if (uploadProgress) {
+        uploadProgress.style.display = 'block';
+        document.getElementById('uploadTotal').textContent = total;
+        document.getElementById('uploadCurrent').textContent = '0';
+        document.getElementById('uploadCurrentFile').textContent = 'Preparing...';
+    }
+};
+
+const updateUploadProgress = (current, total, message) => {
+    const percentage = Math.round((current / total) * 100);
+    const progressBar = document.getElementById('uploadProgressBar');
+    if (progressBar) {
+        progressBar.style.width = `${percentage}%`;
+        progressBar.textContent = `${percentage}%`;
+    }
+    
+    const uploadCurrent = document.getElementById('uploadCurrent');
+    if (uploadCurrent) {
+        uploadCurrent.textContent = current;
+    }
+    
+    const uploadCurrentFile = document.getElementById('uploadCurrentFile');
+    if (uploadCurrentFile) {
+        uploadCurrentFile.textContent = message;
+    }
+    
+    if (uploadStats.startTime) {
+        const elapsed = (Date.now() - uploadStats.startTime) / 1000;
+        const speed = uploadStats.totalSize / elapsed / (1024 * 1024);
+        const uploadSpeed = document.getElementById('uploadSpeed');
+        if (uploadSpeed) {
+            uploadSpeed.textContent = `${speed.toFixed(1)} MB/s`;
+        }
+    }
+};
+
+const hideUploadProgress = () => {
+    setTimeout(() => {
+        const uploadProgress = document.getElementById('uploadProgress');
+        if (uploadProgress) {
+            uploadProgress.style.display = 'none';
+        }
+    }, 2000);
+};
+
+// Load uploaded files
+const loadUploadedFiles = async () => {
+    try {
+        const [videosResponse, thumbnailsResponse] = await Promise.all([
+            fetch('/api/videos'),
+            fetch('/api/thumbnails')
+        ]);
+        
+        const videosData = await videosResponse.json();
+        const thumbnailsData = await thumbnailsResponse.json();
+        
+        const videos = videosData.success && videosData.videos ? 
+            videosData.videos.map(v => ({ ...v, type: 'video' })) : [];
+        const thumbnails = thumbnailsData.success && thumbnailsData.thumbnails ? 
+            thumbnailsData.thumbnails.map(t => ({ ...t, type: 'image' })) : [];
+            
+        uploadedFiles = [...videos, ...thumbnails];
+        updateStats();
+        renderGallery();
+        updateFilterCounts();
+    } catch (error) {
+        showToast('error', 'Failed to load files from server');
+    }
+};
+
+// Update statistics
+const updateStats = () => {
+    const videos = uploadedFiles.filter(f => f.type === 'video');
+    const images = uploadedFiles.filter(f => f.type === 'image');
+    const totalSize = uploadedFiles.reduce((acc, f) => acc + (f.file_size || 0), 0);
+    
+    const totalVideosCount = document.getElementById('totalVideosCount');
+    if (totalVideosCount) {
+        totalVideosCount.textContent = videos.length;
+    }
+    
+    const totalThumbnailsCount = document.getElementById('totalThumbnailsCount');
+    if (totalThumbnailsCount) {
+        totalThumbnailsCount.textContent = images.length;
+    }
+    
+    const totalSizeCount = document.getElementById('totalSizeCount');
+    if (totalSizeCount) {
+        totalSizeCount.textContent = formatFileSize(totalSize);
+    }
+    
+    const selectedCount = document.getElementById('selectedCount');
+    if (selectedCount) {
+        selectedCount.textContent = selectedFiles.length;
+    }
+};
+
+// Update filter counts
+const updateFilterCounts = () => {
+    const all = uploadedFiles.length;
+    const videos = uploadedFiles.filter(f => f.type === 'video').length;
+    const images = uploadedFiles.filter(f => f.type === 'image').length;
+    const unmatched = uploadedFiles.filter(f => f.type === 'video' && !f.thumbnail_url).length;
+    
+    const allCount = document.getElementById('allCount');
+    if (allCount) {
+        allCount.textContent = all;
+    }
+    
+    const videosCount = document.getElementById('videosCount');
+    if (videosCount) {
+        videosCount.textContent = videos;
+    }
+    
+    const imagesCount = document.getElementById('imagesCount');
+    if (imagesCount) {
+        imagesCount.textContent = images;
+    }
+    
+    const unmatchedCount = document.getElementById('unmatchedCount');
+    if (unmatchedCount) {
+        unmatchedCount.textContent = unmatched;
+    }
+};
+
+// Set filter
+const setFilter = (filter) => {
+    currentFilter = filter;
+    currentPage = 1;
+    
+    document.querySelectorAll('.filter-badge').forEach(badge => {
+        badge.classList.toggle('bg-primary', badge.dataset.filter === filter);
+        badge.classList.toggle('bg-secondary', badge.dataset.filter !== filter);
+    });
+    
+    renderGallery();
+};
+
+// Pagination
+const renderPagination = (totalFiles) => {
+    const totalPages = Math.ceil(totalFiles / filesPerPage);
+    const pagination = document.getElementById('galleryPagination');
+    
+    if (!pagination) return;
+    
+    if (totalPages <= 1) {
+        pagination.innerHTML = '';
+        return;
+    }
+    
+    let paginationHTML = `
+        <li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
+            <a class="page-link" href="#" onclick="changePage(${currentPage - 1})">Previous</a>
+        </li>
+    `;
+    
+    for (let i = 1; i <= totalPages; i++) {
+        if (i === currentPage || i === 1 || i === totalPages || (i >= currentPage - 2 && i <= currentPage + 2)) {
+            paginationHTML += `
+                <li class="page-item ${i === currentPage ? 'active' : ''}">
+                    <a class="page-link" href="#" onclick="changePage(${i})">${i}</a>
+                </li>
+            `;
+        } else if (i === currentPage - 3 || i === currentPage + 3) {
+            paginationHTML += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+        }
+    }
+    
+    paginationHTML += `
+        <li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
+            <a class="page-link" href="#" onclick="changePage(${currentPage + 1})">Next</a>
+        </li>
+    `;
+    
+    pagination.innerHTML = paginationHTML;
+};
+
+const changePage = (page) => {
+    const totalPages = Math.ceil(uploadedFiles.length / filesPerPage);
+    if (page >= 1 && page <= totalPages) {
+        currentPage = page;
+        renderGallery();
+    }
+};
+
+// Render gallery
+const renderGallery = () => {
+    const container = document.getElementById('galleryContainer');
+    const searchTerm = document.getElementById('gallerySearch')?.value.toLowerCase() || '';
+    
+    let filteredFiles = uploadedFiles.filter(file => {
+        const matchesSearch = !searchTerm || 
+            file.filename.toLowerCase().includes(searchTerm) ||
+            (file.title && file.title.toLowerCase().includes(searchTerm));
+            
+        let matchesType = true;
+        switch(currentFilter) {
+            case 'videos': matchesType = file.type === 'video'; break;
+            case 'images': matchesType = file.type === 'image'; break;
+            case 'unmatched': matchesType = file.type === 'video' && !file.thumbnail_url; break;
+        }
+        
+        return matchesSearch && matchesType;
+    });
+    
+    const startIndex = (currentPage - 1) * filesPerPage;
+    const paginatedFiles = filteredFiles.slice(startIndex, startIndex + filesPerPage);
+    
+    if (!container) return;
+    
+    if (!filteredFiles.length) {
+        container.innerHTML = `
+            <div class="col-12 text-center py-5">
+                <i class="fas fa-search fa-4x text-muted mb-3"></i>
+                <h5 class="text-muted">No files found</h5>
+                <p class="text-muted">Try adjusting your search or filter</p>
+                <button class="btn btn-primary" id="clearSearchInGalleryBtn">
+                    <i class="fas fa-times"></i> Clear Search
+                </button>
+            </div>
+        `;
+        
+        document.getElementById('clearSearchInGalleryBtn')?.addEventListener('click', clearSearch);
+        return;
+    }
+    
+    container.innerHTML = paginatedFiles.map((file, index) => {
+        const isSelected = selectedFiles.includes(file.id);
+        return `
+            <div class="col-md-3 col-sm-6">
+                <div class="card file-card ${isSelected ? 'selected' : ''}" data-file-id="${file.id}">
+                    <div class="position-relative">
+                        ${file.type === 'video' ? `
+                            <div class="file-thumbnail d-flex align-items-center justify-content-center bg-light">
+                                ${file.thumbnail_url ? 
+                                    `<img src="${file.thumbnail_url}" class="file-thumbnail" alt="${file.filename}">` :
+                                    `<i class="fas fa-video fa-2x text-muted"></i>`
+                                }
+                            </div>
+                            <div class="position-absolute top-0 end-0 m-2">
+                                <span class="badge bg-primary">
+                                    <i class="fas fa-video"></i> ${formatDuration(file.duration)}
+                                </span>
+                            </div>
+                        ` : `
+                            <img src="${file.file_url}" class="file-thumbnail" alt="${file.filename}">
+                            <div class="position-absolute top-0 end-0 m-2">
+                                <span class="badge bg-success">
+                                    <i class="fas fa-image"></i>
+                                </span>
+                            </div>
+                        `}
+                        ${isSelected ? `
+                            <div class="position-absolute top-0 start-0 m-2">
+                                <i class="fas fa-check-circle fa-2x text-primary"></i>
+                            </div>
+                        ` : ''}
+                        <div class="position-absolute bottom-0 end-0 m-2">
+                            <button class="btn btn-sm btn-light preview-file-btn" data-file-id="${file.id}" title="Preview">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body p-2">
+                        <h6 class="card-title small mb-1" title="${file.filename}">${truncateText(file.title || file.filename, 25)}</h6>
+                        <small class="text-muted">
+                            ${formatFileSize(file.file_size || 0)} • ${formatDate(file.uploaded_at)}
+                        </small>
+                        ${file.type === 'video' && !file.thumbnail_url ? `
+                            <div class="mt-1">
+                                <span class="badge bg-warning text-dark">
+                                    <i class="fas fa-exclamation-triangle"></i> No thumbnail
+                                </span>
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join('');
+    
+    // Add event listeners to preview buttons
+    document.querySelectorAll('.preview-file-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            previewFile(btn.dataset.fileId);
+        });
+    });
+    
+    // Add event listeners to file cards
+    document.querySelectorAll('.file-card').forEach(card => {
+        card.addEventListener('click', () => {
+            toggleFileSelection(card.dataset.fileId);
+        });
+    });
+    
+    renderPagination(filteredFiles.length);
+};
+
+// Preview file
+const previewFile = (fileId) => {
+    const file = uploadedFiles.find(f => f.id === fileId);
+    if (!file) return;
+    
+    currentPreviewFile = file;
+    
+    const previewTitle = document.getElementById('previewTitle');
+    if (previewTitle) {
+        previewTitle.textContent = file.title || file.filename;
+    }
+    
+    const editTitle = document.getElementById('editTitle');
+    if (editTitle) {
+        editTitle.value = file.title || file.filename.split('.')[0];
+    }
+    
+    const editTags = document.getElementById('editTags');
+    if (editTags) {
+        editTags.value = file.tags || '';
+    }
+    
+    const editDescription = document.getElementById('editDescription');
+    if (editDescription) {
+        editDescription.value = file.description || '';
+    }
+    
+    const previewContent = document.getElementById('previewContent');
+    if (previewContent) {
+        previewContent.innerHTML = file.type === 'video' ? `
+            <video controls style="max-width: 100%; max-height: 400px;">
+                <source src="${file.file_url}" type="video/mp4">
+                Your browser does not support video playback.
+            </video>
+            <div class="mt-3">
+                <p><strong>Duration:</strong> ${formatDuration(file.duration)}</p>
+                <p><strong>Size:</strong> ${formatFileSize(file.file_size)}</p>
+                ${file.thumbnail_url ? 
+                    `<p><strong>Thumbnail:</strong> <img src="${file.thumbnail_url}" style="height: 50px;" class="rounded"></p>` :
+                    `<p class="text-warning"><i class="fas fa-exclamation-triangle"></i> No thumbnail available</p>`
+                }
+            </div>
+        ` : `
+            <img src="${file.file_url}" style="max-width: 100%; max-height: 400px;" class="rounded">
+            <div class="mt-3">
+                <p><strong>Size:</strong> ${formatFileSize(file.file_size)}</p>
+                <p><strong>Dimensions:</strong> Click to view full size</p>
+            </div>
+        `;
+    }
+    
+    const modal = new bootstrap.Modal(document.getElementById('filePreviewModal'));
+    if (modal) {
+        modal.show();
+    }
+};
+
+// Save metadata
+const saveMetadata = async () => {
+    if (!currentPreviewFile) return;
+    
+    const updateData = {
+        title: document.getElementById('editTitle')?.value || '',
+        tags: document.getElementById('editTags')?.value || '',
+        description: document.getElementById('editDescription')?.value || ''
+    };
+    
+    try {
+        const response = await fetch(`/api/videos/${currentPreviewFile.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(updateData)
+        });
+        
+        const result = await response.json();
+        if (result.success) {
+            const file = uploadedFiles.find(f => f.id === currentPreviewFile.id);
+            if (file) {
+                Object.assign(file, updateData);
+            }
+            
+            const modal = bootstrap.Modal.getInstance(document.getElementById('filePreviewModal'));
+            if (modal) {
+                modal.hide();
+            }
+            
+            renderGallery();
+            showToast('success', 'Metadata updated successfully!');
+        } else {
+            showToast('error', `Error updating metadata: ${result.error}`);
+        }
+    } catch (error) {
+        showToast('error', 'Error updating metadata');
+    }
+};
+
+// Delete current file
+const deleteCurrentFile = async () => {
+    if (!currentPreviewFile || !confirm(`Delete ${currentPreviewFile.filename}? This action cannot be undone.`)) return;
+    
+    const deleteBtn = document.getElementById('deleteCurrentFileBtn');
+    if (!deleteBtn) return;
+    
+    const originalText = deleteBtn.innerHTML;
+    deleteBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Deleting...';
+    deleteBtn.disabled = true;
+    
+    try {
+        const endpoint = currentPreviewFile.type === 'video' ? `/api/videos/${currentPreviewFile.id}` : `/api/thumbnails/${currentPreviewFile.id}`;
+        const response = await fetch(endpoint, {
+            method: 'DELETE',
+            headers: { 'Accept': 'application/json' }
+        });
+        
+        const result = await response.json();
+        if (result.success) {
+            selectedFiles = selectedFiles.filter(id => id !== currentPreviewFile.id);
+            
+            const modal = bootstrap.Modal.getInstance(document.getElementById('filePreviewModal'));
+            if (modal) {
+                modal.hide();
+            }
+            
+            await loadUploadedFiles();
+            showToast('success', 'File deleted successfully!');
+        } else {
+            throw new Error(result.error || 'Unknown error occurred');
+        }
+    } catch (error) {
+        showToast('error', `Error deleting file: ${error.message}`);
+    } finally {
+        deleteBtn.innerHTML = originalText;
+        deleteBtn.disabled = false;
+    }
+};
+
+// File selection
+const toggleFileSelection = (fileId) => {
+    const index = selectedFiles.indexOf(fileId);
+    if (index > -1) {
+        selectedFiles.splice(index, 1);
+    } else {
+        selectedFiles.push(fileId);
+    }
+    updateStats();
+    renderGallery();
+};
+
+const selectAll = () => {
+    const searchTerm = document.getElementById('gallerySearch')?.value.toLowerCase() || '';
+    
+    const filteredFiles = uploadedFiles.filter(file => {
+        const matchesSearch = !searchTerm || 
+            file.filename.toLowerCase().includes(searchTerm) ||
+            (file.title && file.title.toLowerCase().includes(searchTerm));
+            
+        let matchesType = true;
+        switch(currentFilter) {
+            case 'videos': matchesType = file.type === 'video'; break;
+            case 'images': matchesType = file.type === 'image'; break;
+            case 'unmatched': matchesType = file.type === 'video' && !file.thumbnail_url; break;
+        }
+        
+        return matchesSearch && matchesType;
+    });
+    
+    selectedFiles = filteredFiles.map(file => file.id);
+    updateStats();
+    renderGallery();
+};
+
+const clearSelection = () => {
+    selectedFiles = [];
+    updateStats();
+    renderGallery();
+};
+
+// Auto-match selected videos
+const autoMatchSelected = async () => {
+    const selectedVideoIds = selectedFiles.filter(id => uploadedFiles.find(f => f.id === id)?.type === 'video');
+    
+    if (!selectedVideoIds.length) {
+        showToast('warning', 'Please select videos to auto-match with thumbnails');
+        return;
+    }
+    
+    try {
+        const response = await fetch('/api/auto-match', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ video_ids: selectedVideoIds })
+        });
+        
+        const result = await response.json();
+        if (result.success) {
+            showToast('success', `Auto-matched ${result.matched_count}/${result.total_videos} videos with thumbnails`);
+            await loadUploadedFiles();
+        } else {
+            showToast('error', `Error auto-matching: ${result.error}`);
+        }
+    } catch (error) {
+        showToast('error', 'Error auto-matching files');
+    }
+};
+
+// Delete selected files
+const deleteSelected = async () => {
+    if (!selectedFiles.length) {
+        showToast('warning', 'No files selected');
+        return;
+    }
+    
+    const selectedFilesList = selectedFiles.map(id => uploadedFiles.find(f => f.id === id)?.filename || 'Unknown file').join('\n');
+    if (!confirm(`Delete ${selectedFiles.length} files?\n\nFiles:\n${selectedFilesList}\n\nThis action cannot be undone.`)) return;
+    
+    const deleteBtn = document.getElementById('deleteSelectedBtn');
+    if (!deleteBtn) return;
+    
+    const originalText = deleteBtn.innerHTML;
+    deleteBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Deleting...';
+    deleteBtn.disabled = true;
+    
+    try {
+        const videoIds = selectedFiles.filter(id => uploadedFiles.find(f => f.id === id)?.type === 'video');
+        const imageIds = selectedFiles.filter(id => uploadedFiles.find(f => f.id === id)?.type === 'image');
+        
+        let totalDeleted = 0;
+        const errors = [];
+        
+        if (videoIds.length) {
+            const response = await fetch('/api/files/delete', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ video_ids: videoIds, thumbnail_ids: [] })
+            });
+            
+            const result = await response.json();
+            if (result.success) {
+                totalDeleted += result.deleted_count || videoIds.length;
+            } else {
+                errors.push(`Videos: ${result.error}`);
+            }
+        }
+        
+        if (imageIds.length) {
+            const response = await fetch('/api/files/delete', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ video_ids: [], thumbnail_ids: imageIds })
+            });
+            
+            const result = await response.json();
+            if (result.success) {
+                totalDeleted += result.deleted_count || imageIds.length;
+            } else {
+                errors.push(`Images: ${result.error}`);
+            }
+        }
+        
+        if (errors.length === 0 && totalDeleted > 0) {
+            selectedFiles = [];
+            await loadUploadedFiles();
+            showToast('success', `Successfully deleted ${totalDeleted} files!`);
+        } else if (totalDeleted > 0) {
+            selectedFiles = [];
+            await loadUploadedFiles();
+            showToast('warning', `Partially deleted ${totalDeleted} files. Errors:\n${errors.join('\n')}`);
+        } else {
+            throw new Error(errors.join('\n') || 'Unknown error');
+        }
+    } catch (error) {
+        showToast('error', `Error deleting files: ${error.message}`);
+    } finally {
+        deleteBtn.innerHTML = originalText;
+        deleteBtn.disabled = false;
+    }
+};
+
+// Modal functions
+const showBulkUploadModal = () => {
+    const modal = new bootstrap.Modal(document.getElementById('bulkUploadModal'));
+    if (modal) {
+        modal.show();
+    }
+};
+
+const showGoogleDriveImportModal = () => {
+    const modal = new bootstrap.Modal(document.getElementById('googleDriveImportModal'));
+    if (modal) {
+        modal.show();
+        // Clear previous URL
+        document.getElementById('gdriveUrl').value = '';
+    }
+};
+
+const setupFolderInput = () => {
+    const folderInput = document.getElementById('folderInput');
+    const folderPreview = document.getElementById('folderPreview');
+    const uploadFolderBtn = document.getElementById('uploadFolderBtn');
+    
+    if (!folderInput || !folderPreview || !uploadFolderBtn) return;
+    
+    folderInput.addEventListener('change', () => {
+        const files = Array.from(folderInput.files);
+        const validFiles = files.filter(file => /\.(mp4|avi|mov|mkv|jpg|jpeg|png|gif|webp)$/i.test(file.name));
+        
+        folderPreview.innerHTML = validFiles.length ? `
+            <div class="alert alert-success">
+                <i class="fas fa-check-circle"></i> Found ${validFiles.length} valid files
+            </div>
+            <div class="list-group" style="max-height: 150px; overflow-y: auto;">
+                ${validFiles.slice(0, 10).map(file => `
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span class="small">${file.name}</span>
+                        <span class="badge bg-primary">${formatFileSize(file.size)}</span>
+                    </div>
+                `).join('')}
+                ${validFiles.length > 10 ? `
+                    <div class="list-group-item text-center text-muted small">
+                        ... and ${validFiles.length - 10} more files
+                    </div>
+                ` : ''}
+            </div>
+        ` : `
+            <div class="alert alert-warning">
+                <i class="fas fa-exclamation-triangle"></i> No valid media files found
+            </div>
+        `;
+        
+        uploadFolderBtn.disabled = !validFiles.length;
+    });
+};
+
+const uploadFolder = async () => {
+    const folderInput = document.getElementById('folderInput');
+    if (!folderInput) return;
+    
+    const files = Array.from(folderInput.files);
+    if (files.length) {
+        const modal = bootstrap.Modal.getInstance(document.getElementById('bulkUploadModal'));
+        if (modal) {
+            modal.hide();
+        }
+        await handleFileUpload(files);
+    }
+};
+
+// Google Drive Integration - SIMPLIFIED VERSION
+const checkGdriveApiKey = async () => {
+    try {
+        const response = await fetch('/api/settings/gdrive-api-key');
+        const data = await response.json();
+        
+        if (data.has_api_key) {
+            gdriveApiKey = data.api_key;
+        }
+    } catch (error) {
+        console.error('Error checking API key:', error);
+    }
+};
+
+const showGoogleDriveApiKeyModal = () => {
+    const modal = new bootstrap.Modal(document.getElementById('googleDriveApiKeyModal'));
+    if (modal) {
+        modal.show();
+        // Load current API key if exists
+        if (gdriveApiKey) {
+            document.getElementById('gdriveApiKey').value = gdriveApiKey;
+        }
+    }
+};
+
+const toggleApiKeyVisibility = () => {
+    const apiKeyInput = document.getElementById('gdriveApiKey');
+    const showApiKeyCheckbox = document.getElementById('showApiKey');
+    
+    if (apiKeyInput && showApiKeyCheckbox) {
+        apiKeyInput.type = showApiKeyCheckbox.checked ? 'text' : 'password';
+    }
+};
+
+const saveGdriveApiKey = async () => {
+    const gdriveApiKeyInput = document.getElementById('gdriveApiKey');
+    if (!gdriveApiKeyInput) return;
+    
+    const apiKey = gdriveApiKeyInput.value.trim();
+    
+    if (!apiKey) {
+        showToast('error', 'Please enter a valid API key');
+        return;
+    }
+    
+    try {
+        const response = await fetch('/api/settings/gdrive-api-key', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ api_key: apiKey })
+        });
+        
+        const result = await response.json();
+        if (result.success) {
+            gdriveApiKey = apiKey;
+            showToast('success', 'API key saved successfully!');
+            
+            // Close modal
+            const modal = bootstrap.Modal.getInstance(document.getElementById('googleDriveApiKeyModal'));
+            if (modal) {
+                modal.hide();
+            }
+        } else {
+            showToast('error', result.error || 'Failed to save API key');
+        }
+    } catch (error) {
+        showToast('error', 'Error saving API key');
+    }
+};
+
+const extractGoogleDriveFileId = (url) => {
+    const patterns = [
+        /\/file\/d\/([a-zA-Z0-9-_]+)/,
+        /\/folders\/([a-zA-Z0-9-_]+)/,
+        /[?&]id=([a-zA-Z0-9-_]+)/,
+        /^([a-zA-Z0-9-_]{25,})$/,
+        /\/open\?id=([a-zA-Z0-9-_]+)/,
+        /\/d\/([a-zA-Z0-9-_]+)\/view/,
+        /\/d\/([a-zA-Z0-9-_]+)\/edit/,
+        /\/uc\?export=download&id=([a-zA-Z0-9-_]+)/
+    ];
+    
+    for (const pattern of patterns) {
+        const match = url.match(pattern);
+        if (match) return match[1];
+    }
+    return null;
+};
+
+const importFromGdrive = async () => {
+    const gdriveUrlInput = document.getElementById('gdriveUrl');
+    if (!gdriveUrlInput) return;
+    
+    const driveUrl = gdriveUrlInput.value.trim();
+    
+    if (!driveUrl) {
+        showToast('error', 'Please enter a Google Drive URL');
+        return;
+    }
+    
+    // Check if API key is available
+    if (!gdriveApiKey) {
+        showToast('warning', 'Please set up your Google Drive API key first');
+        
+        // Close import modal
+        const importModal = bootstrap.Modal.getInstance(document.getElementById('googleDriveImportModal'));
+        if (importModal) {
+            importModal.hide();
+        }
+        
+        // Show API key modal
+        setTimeout(() => {
+            showGoogleDriveApiKeyModal();
+        }, 500);
+        
+        return;
+    }
+    
+    // Extract file ID from URL
+    const fileId = extractGoogleDriveFileId(driveUrl);
+    if (!fileId) {
+        showToast('error', 'Invalid Google Drive URL format');
+        return;
+    }
+    
+    // Close input modal and show progress modal
+    const inputModal = bootstrap.Modal.getInstance(document.getElementById('googleDriveImportModal'));
+    if (inputModal) {
+        inputModal.hide();
+    }
+    
+    const progressModal = new bootstrap.Modal(document.getElementById('gdriveProgressModal'));
+    if (progressModal) {
+        progressModal.show();
+    }
+    
+    // Create abort controller for cancellation
+    gdriveImportAbortController = new AbortController();
+    
+    try {
+        // Use the import URL endpoint
+        const response = await fetch('/api/gdrive/import-url', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                url: driveUrl,
+                method: 'api',
+                auto_thumbnail: document.getElementById('gdriveAutoThumbnail')?.checked || false,
+                auto_optimize: document.getElementById('autoOptimize')?.checked || false,
+                auto_match: document.getElementById('gdriveAutoMatch')?.checked || false
+            }),
+            signal: gdriveImportAbortController.signal
+        });
+        
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.error || 'Import failed');
+        }
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            updateGdriveProgress('success', 'Import completed!', 100);
+            showToast('success', 'File imported successfully!');
+            setTimeout(() => {
+                if (progressModal) {
+                    progressModal.hide();
+                }
+                loadUploadedFiles();
+            }, 1500);
+        } else {
+            throw new Error(result.error || 'Import failed');
+        }
+        
+    } catch (error) {
+        if (error.name === 'AbortError') {
+            showToast('warning', 'Import cancelled');
+        } else {
+            showToast('error', `Import failed: ${error.message}`);
+        }
+        updateGdriveProgress('error', `Import failed: ${error.message}`, 0);
+        setTimeout(() => {
+            if (progressModal) {
+                progressModal.hide();
+            }
+        }, 2000);
+    }
+};
+
+const updateGdriveProgress = (status, message, percentage) => {
+    const progressBar = document.getElementById('gdriveProgressBar');
+    const progressStatus = document.getElementById('gdriveProgressStatus');
+    const progressIcon = document.getElementById('gdriveProgressIcon');
+    
+    if (progressBar) {
+        progressBar.style.width = `${percentage}%`;
+    }
+    
+    if (progressStatus) {
+        progressStatus.textContent = message;
+    }
+    
+    // Update icon based on status
+    if (progressIcon) {
+        switch(status) {
+            case 'processing':
+                progressIcon.className = 'fas fa-cog fa-spin text-primary';
+                if (progressBar) {
+                    progressBar.className = 'progress-bar bg-primary progress-bar-striped progress-bar-animated';
+                }
+                break;
+            case 'downloading':
+                progressIcon.className = 'fas fa-download text-info';
+                if (progressBar) {
+                    progressBar.className = 'progress-bar bg-info progress-bar-striped progress-bar-animated';
+                }
+                break;
+            case 'success':
+                progressIcon.className = 'fas fa-check-circle text-success';
+                if (progressBar) {
+                    progressBar.className = 'progress-bar bg-success';
+                }
+                break;
+            case 'error':
+                progressIcon.className = 'fas fa-exclamation-circle text-danger';
+                if (progressBar) {
+                    progressBar.className = 'progress-bar bg-danger';
+                }
+                break;
+        }
+    }
+};
+
+const cancelGdriveImport = () => {
+    if (gdriveImportAbortController) {
+        gdriveImportAbortController.abort();
+        gdriveImportAbortController = null;
+    }
+    
+    const progressModal = bootstrap.Modal.getInstance(document.getElementById('gdriveProgressModal'));
+    if (progressModal) {
+        progressModal.hide();
+    }
+};
+
+// Utility functions
+const formatFileSize = (bytes) => {
+    if (!bytes) return '0 MB';
+    const units = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(1024));
+    return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`;
+};
+
+const formatDuration = (seconds) => {
+    if (!seconds) return '0:00';
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const secs = Math.floor(seconds % 60);
+    return hours > 0 
+        ? `${hours}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+        : `${minutes}:${secs.toString().padStart(2, '0')}`;
+};
+
+const formatDate = (dateString) => {
+    if (!dateString) return 'Unknown';
+    return new Date(dateString).toLocaleDateString();
+};
+
+const truncateText = (text, maxLength) => {
+    return text && text.length > maxLength ? `${text.substring(0, maxLength)}...` : text;
+};
+
+const showToast = (type, message) => {
+    if (typeof window.showNotification === 'function') {
+        window.showNotification(type, message);
+        return;
+    }
+    const icons = {
+        success: '✅',
+        error: '❌',
+        warning: '⚠️',
+        info: 'ℹ️'
+    };
+    alert(`${icons[type] || '📢'} ${message}`);
+};
+</script>
+{% endblock %}

@@ -1,0 +1,1987 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row">
+    <!-- Stats Cards -->
+    <div class="col-md-3 mb-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <h5 class="card-title text-primary">
+                    <i class="fas fa-play-circle"></i>
+                </h5>
+                <h2 class="card-text text-primary" id="active-streams">{{ active_streams or 0 }}</h2>
+                <p class="card-text text-muted">Active Streams</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <h5 class="card-title text-success">
+                    <i class="fas fa-video"></i>
+                </h5>
+                <h2 class="card-text text-success" id="total-videos">{{ total_videos or 0 }}</h2>
+                <p class="card-text text-muted">Total Videos</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <h5 class="card-title text-info">
+                    <i class="fas fa-clock"></i>
+                </h5>
+                <h2 class="card-text text-info" id="total-uptime">0h 0m</h2>
+                <p class="card-text text-muted">Total Uptime</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <h5 class="card-title text-warning">
+                    <i class="fas fa-key"></i>
+                </h5>
+                <h2 class="card-text text-warning" id="total-tokens">0</h2>
+                <p class="card-text text-muted">YouTube Tokens</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Stream Management -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="fas fa-broadcast-tower"></i> Auto-Live Stream Management
+                </h5>
+                <div>
+                    <button class="btn btn-success btn-sm" onclick="startAllStreams()">
+                        <i class="fas fa-play"></i> Start All
+                    </button>
+                    <button class="btn btn-danger btn-sm" onclick="stopAllStreams()">
+                        <i class="fas fa-stop"></i> Stop All
+                    </button>
+                    <button class="btn btn-primary btn-sm" onclick="showAddStreamModal()">
+                        <i class="fas fa-plus"></i> Create Stream
+                    </button>
+                    <a href="/tokens" class="btn btn-warning btn-sm">
+                        <i class="fas fa-key"></i> Token Manager
+                    </a>
+                </div>
+            </div>
+            <div class="card-body">
+                <div id="streams-container">
+                    <div class="text-center py-5">
+                        <i class="fas fa-broadcast-tower fa-3x text-muted mb-3"></i>
+                        <p class="text-muted">No auto-live streams configured yet</p>
+                        <button class="btn btn-primary" onclick="showAddStreamModal()">
+                            <i class="fas fa-plus"></i> Create your first stream
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Stream Health Monitor -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h6 class="mb-0"><i class="fas fa-heartbeat"></i> Stream Health Monitor</h6>
+                <button class="btn btn-sm btn-outline-primary" onclick="refreshSystemStatus()">
+                    <i class="fas fa-sync"></i> Refresh
+                </button>
+            </div>
+            <div class="card-body">
+                <div class="row text-center mb-3">
+                    <div class="col-4">
+                        <div class="text-success">
+                            <i class="fas fa-check-circle fa-2x"></i>
+                            <div class="small mt-1">Healthy</div>
+                            <div class="fw-bold" id="healthy-count">0</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="text-warning">
+                            <i class="fas fa-exclamation-triangle fa-2x"></i>
+                            <div class="small mt-1">Retrying</div>
+                            <div class="fw-bold" id="retry-count">0</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="text-danger">
+                            <i class="fas fa-times-circle fa-2x"></i>
+                            <div class="small mt-1">Failed</div>
+                            <div class="fw-bold" id="failed-count">0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- System Components Status -->
+                <div class="row mt-3">
+                    <div class="col-12">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                        </div>
+                        <div class="row text-center">
+                            <div class="col-4">
+                                <div id="ffmpeg-status-container">
+                                    <i class="fas fa-cog fa-2x text-muted"></i>
+                                    <div class="small mt-1">FFmpeg</div>
+                                    <div class="fw-bold" id="ffmpeg-status-text">Checking...</div>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div id="disk-status-container">
+                                    <i class="fas fa-hdd fa-2x text-muted"></i>
+                                    <div class="small mt-1">Disk Space</div>
+                                    <div class="fw-bold" id="disk-status-text">Checking...</div>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div id="api-status-container">
+                                    <i class="fas fa-plug fa-2x text-muted"></i>
+                                    <div class="small mt-1">API Status</div>
+                                    <div class="fw-bold" id="api-status-text">Online</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="activity-log" class="log-container mt-3" style="max-height: 150px; overflow-y: auto;">
+                    <div class="text-muted small">
+                        <i class="fas fa-info-circle"></i> Auto-Live System ready
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Simplified Auto-Live Stream Configuration Modal -->
+<div class="modal fade" id="addStreamModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-broadcast-tower"></i> Create Auto-Live Stream
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <form id="autoLiveForm">
+                    <div class="row">
+                        <!-- LEFT COLUMN - Basic Settings -->
+                        <div class="col-md-6">
+                            <div class="card border-primary mb-4">
+                                <div class="card-header bg-primary text-white">
+                                    <h6 class="mb-0"><i class="fas fa-cog"></i> Basic Configuration</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="mb-3">
+                                        <label class="form-label fw-bold">Channel Name</label>
+                                        <input type="text" class="form-control" id="channelName"
+                                            placeholder="e.g., My Auto-Live Channel" required>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label fw-bold">Stream Key</label>
+                                        <div class="input-group">
+                                            <input type="password" class="form-control" id="streamKey"
+                                                placeholder="Your YouTube stream key" required>
+                                            <button class="btn btn-outline-secondary" type="button"
+                                                onclick="togglePassword('streamKey')">
+                                                <i class="fas fa-eye" id="streamKeyIcon"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="mb-3">
+                                                <label class="form-label fw-bold">Duration per Video (hours)</label>
+                                                <input type="number" class="form-control" id="videoDuration" value="3"
+                                                    min="0" max="24" step="0.5">
+                                                <div class="form-text">💡 Set to <strong>0</strong> for live forever
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="mb-3">
+                                                <label class="form-label fw-bold">Start Time</label>
+                                                <input type="time" class="form-control" id="startTime" value="09:00">
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <!-- ENCODING TOGGLE -->
+                                    <div class="mb-3">
+                                        <div class="card border-success">
+                                            <div class="card-body">
+                                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                                    <div>
+                                                        <h6 class="mb-1">🚀 No Encoding Mode</h6>
+                                                        <small class="text-muted">Fastest - Perfect for
+                                                            auto-live</small>
+                                                    </div>
+                                                    <div class="form-check form-switch">
+                                                        <input class="form-check-input" type="checkbox"
+                                                            id="noEncodingToggle" checked
+                                                            onchange="toggleEncodingMode()"
+                                                            style="width: 3rem; height: 1.5rem;">
+                                                    </div>
+                                                </div>
+                                                <div class="text-info small">
+                                                    <i class="fas fa-info-circle"></i>
+                                                    <span id="encodingDescription">Copy original quality - 10+ streams,
+                                                        5-10% CPU each</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <!-- CUSTOM ENCODING (Hidden by default) -->
+                                    <div id="customEncodingSettings" style="display: none;">
+                                        <div class="mb-3">
+                                            <label class="form-label">Bitrate (kbps)</label>
+                                            <select class="form-select" id="bitrate">
+                                                <option value="1000">1000 - Low Quality</option>
+                                                <option value="2500" selected>2500 - Medium Quality</option>
+                                                <option value="4000">4000 - High Quality</option>
+                                                <option value="6000">6000 - Very High Quality</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- STREAM OPTIONS -->
+                            <div class="card border-info">
+                                <div class="card-header bg-info text-white">
+                                    <h6 class="mb-0"><i class="fas fa-toggle-on"></i> Stream Options</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="form-check form-switch mb-3">
+                                        <input class="form-check-input" type="checkbox" id="liveNow" checked>
+                                        <label class="form-check-label fw-bold" for="liveNow">
+                                            <i class="fas fa-broadcast-tower text-danger"></i> Live Now
+                                        </label>
+                                        <div class="form-text">Start streaming immediately after creation</div>
+                                    </div>
+                                    <div class="form-check form-switch mb-3">
+                                        <input class="form-check-input" type="checkbox" id="repeatAll">
+                                        <label class="form-check-label fw-bold" for="repeatAll">
+                                            <i class="fas fa-repeat text-success"></i> Repeat All
+                                        </label>
+                                        <div class="form-text">Loop playlist infinitely when finished</div>
+                                    </div>
+                                    <div class="form-check form-switch mb-3">
+                                        <input class="form-check-input" type="checkbox" id="autoReconnect" checked>
+                                        <label class="form-check-label fw-bold" for="autoReconnect">
+                                            <i class="fas fa-link text-warning"></i> Auto-Reconnect
+                                        </label>
+                                        <div class="form-text">Automatically reconnect if stream drops</div>
+                                    </div>
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="autoUploadThumbnails"
+                                            checked>
+                                        <label class="form-check-label fw-bold" for="autoUploadThumbnails">
+                                            <i class="fas fa-image text-info"></i> Auto-Upload Thumbnails
+                                        </label>
+                                        <div class="form-text">Automatically set thumbnails via YouTube API</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- RIGHT COLUMN - Video & Token Selection -->
+                        <div class="col-md-6">
+                            <!-- VIDEO GALLERY SELECTION -->
+                            <div class="card border-success mb-3">
+                                <div
+                                    class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                                    <h6 class="mb-0"><i class="fas fa-video"></i> Select Videos</h6>
+                                    <div>
+                                        <button type="button" class="btn btn-light btn-sm"
+                                            onclick="refreshVideoGallery()">
+                                            <i class="fas fa-sync"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-light btn-sm" onclick="openUploadPage()">
+                                            <i class="fas fa-upload"></i> Upload
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="card-body">
+                                    <div class="mb-3">
+                                        <div class="input-group">
+                                            <input type="text" class="form-control" id="videoSearchInput"
+                                                placeholder="Search videos..." onkeyup="filterVideos()">
+                                            <button class="btn btn-outline-secondary" onclick="selectAllVideos()">
+                                                <i class="fas fa-check-square"></i> All
+                                            </button>
+                                            <button class="btn btn-outline-secondary" onclick="clearVideoSelection()">
+                                                <i class="fas fa-square"></i> Clear
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="mb-2">
+                                        <small class="text-muted">Selected: <span id="selectedVideoCount">0</span>
+                                            videos</small>
+                                        <button class="btn btn-sm btn-outline-warning ms-2"
+                                            onclick="autoMatchThumbnailsToVideos()">
+                                            <i class="fas fa-magic"></i> Auto-Match
+                                        </button>
+                                    </div>
+                                    <div id="videoGallery" class="gallery-grid"
+                                        style="max-height: 250px; overflow-y: auto;">
+                                        <div class="text-center py-4">
+                                            <div class="spinner-border text-primary" role="status">
+                                                <span class="visually-hidden">Loading...</span>
+                                            </div>
+                                            <p class="mt-2 text-muted">Loading videos...</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- YOUTUBE TOKEN SELECTION -->
+                            <div class="card border-danger mb-3">
+                                <div
+                                    class="card-header bg-danger text-white d-flex justify-content-between align-items-center">
+                                    <h6 class="mb-0"><i class="fab fa-youtube"></i> YouTube Token</h6>
+                                    <button type="button" class="btn btn-light btn-sm" onclick="refreshTokens()">
+                                        <i class="fas fa-sync"></i>
+                                    </button>
+                                </div>
+                                <div class="card-body">
+                                    <div class="mb-3">
+                                        <label class="form-label fw-bold">Select Token</label>
+                                        <select class="form-select" id="tokenSelect" onchange="handleTokenSelection()">
+                                            <option value="">-- Select a token --</option>
+                                        </select>
+                                        <div class="form-text">Choose a token for auto title & thumbnail</div>
+                                    </div>
+                                    <div class="mb-3">
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <span>Status:</span>
+                                            <span id="tokenStatus" class="badge bg-secondary">No token selected</span>
+                                        </div>
+                                    </div>
+                                    <div class="mb-3">
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <span>Account:</span>
+                                            <span id="tokenAccount">-</span>
+                                        </div>
+                                    </div>
+                                    <div class="d-grid gap-2">
+                                        <button type="button" class="btn btn-outline-primary"
+                                            onclick="refreshTokenList()">
+                                            <i class="fas fa-sync-alt"></i> Refresh List
+                                        </button>
+                                        <button type="button" class="btn btn-outline-warning"
+                                            onclick="testSelectedToken()">
+                                            <i class="fas fa-vial"></i> Test Token
+                                        </button>
+                                        <a href="/tokens" target="_blank" class="btn btn-outline-success">
+                                            <i class="fas fa-external-link-alt"></i> Token Manager
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- PLAYLIST PREVIEW -->
+                            <div class="card border-info">
+                                <div
+                                    class="card-header bg-info text-white d-flex justify-content-between align-items-center">
+                                    <h6 class="mb-0"><i class="fas fa-list"></i> Playlist Preview</h6>
+                                    <div>
+                                        <button type="button" class="btn btn-light btn-sm" onclick="generatePlaylist()">
+                                            <i class="fas fa-magic"></i> Generate
+                                        </button>
+                                        <button type="button" class="btn btn-warning btn-sm" onclick="clearPlaylist()">
+                                            <i class="fas fa-trash"></i> Clear
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="card-body">
+                                    <div class="table-responsive" style="max-height: 200px; overflow-y: auto;">
+                                        <table class="table table-sm table-hover mb-0">
+                                            <thead class="table-dark sticky-top">
+                                                <tr>
+                                                    <th style="width: 30px;">#</th>
+                                                    <th>Title</th>
+                                                    <th>Duration</th>
+                                                    <th style="width: 30px;"></th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="playlistTableBody">
+                                                <tr>
+                                                    <td colspan="4" class="text-center text-muted py-3">
+                                                        <i class="fas fa-info-circle"></i> Select videos and click
+                                                        "Generate"
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <div class="row mt-3">
+                                        <div class="col-md-8">
+                                            <div class="d-flex gap-2">
+                                                <span class="badge bg-primary">Total: <span
+                                                        id="playlistCount">0</span></span>
+                                                <span class="badge bg-success">Ready: <span
+                                                        id="playlistReady">0</span></span>
+                                                <span class="badge bg-info">Duration: <span id="playlistDuration">0h
+                                                        0m</span></span>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4 text-end">
+                                            <button type="button" class="btn btn-outline-secondary btn-sm"
+                                                onclick="shufflePlaylist()">
+                                                <i class="fas fa-random"></i> Shuffle
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer bg-light">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times"></i> Cancel
+                </button>
+                <button type="button" class="btn btn-success btn-lg" onclick="createAutoLiveStream()">
+                    <i class="fas fa-broadcast-tower"></i> Create Stream
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Stream Modal -->
+<div class="modal fade" id="editStreamModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title">
+                    <i class="fas fa-edit"></i> Edit Auto-Live Stream
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="editStreamForm">
+                    <input type="hidden" id="editStreamId">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Channel Name</label>
+                                <input type="text" class="form-control" id="editChannelName" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Stream Key</label>
+                                <div class="input-group">
+                                    <input type="password" class="form-control" id="editStreamKey"
+                                        placeholder="Leave empty to keep current">
+                                    <button class="btn btn-outline-secondary" type="button"
+                                        onclick="togglePassword('editStreamKey')">
+                                        <i class="fas fa-eye" id="editStreamKeyIcon"></i>
+                                    </button>
+                                </div>
+                                <div class="form-text">Leave empty to keep current</div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Duration per Video (hours)</label>
+                                <input type="number" class="form-control" id="editVideoDuration" min="0" max="24"
+                                    step="0.5">
+                                <div class="form-text"><strong>0 = Live forever</strong> until manual stop</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="editLiveNow">
+                                    <label class="form-check-label" for="editLiveNow">Live Now</label>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="editRepeatAll">
+                                    <label class="form-check-label" for="editRepeatAll">Repeat All</label>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="editAutoReconnect">
+                                    <label class="form-check-label" for="editAutoReconnect">Auto-Reconnect</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="updateStream()">
+                    <i class="fas fa-save"></i> Save Changes
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .gallery-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+        gap: 10px;
+        padding: 10px;
+    }
+
+    .gallery-item {
+        position: relative;
+        border: 2px solid transparent;
+        border-radius: 8px;
+        overflow: hidden;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        background: #fff;
+    }
+
+    .gallery-item:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    }
+
+    .gallery-item.selected {
+        border-color: #007bff;
+        background: #e3f2fd;
+    }
+
+    .gallery-thumbnail {
+        position: relative;
+        width: 100%;
+        height: 80px;
+        overflow: hidden;
+        background: #f8f9fa;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .gallery-thumbnail img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .no-thumbnail {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        background: #e9ecef;
+    }
+
+    .gallery-overlay {
+        position: absolute;
+        top: 5px;
+        right: 5px;
+        background: rgba(255, 255, 255, 0.9);
+        border-radius: 50%;
+        width: 24px;
+        height: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+    }
+
+    .gallery-duration {
+        position: absolute;
+        bottom: 5px;
+        right: 5px;
+        background: rgba(0, 0, 0, 0.7);
+        color: white;
+        padding: 2px 4px;
+        border-radius: 3px;
+        font-size: 10px;
+    }
+
+    .gallery-info {
+        padding: 8px;
+        text-align: center;
+    }
+
+    .gallery-title {
+        font-size: 11px;
+        font-weight: 500;
+        margin-bottom: 2px;
+        line-height: 1.2;
+    }
+
+    .gallery-size {
+        font-size: 9px;
+        color: #6c757d;
+    }
+
+    .modal-xl {
+        max-width: 1400px;
+    }
+
+    .form-check-input:checked {
+        background-color: #28a745;
+        border-color: #28a745;
+    }
+
+    #noEncodingToggle {
+        width: 3rem;
+        height: 1.5rem;
+    }
+
+    .log-container {
+        font-family: 'Courier New', monospace;
+        background-color: #f8f9fa;
+        border-radius: 0.375rem;
+        padding: 0.75rem;
+    }
+
+    .table-responsive {
+        border-radius: 0.375rem;
+    }
+
+    .sticky-top {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+    }
+
+    .progress-bar-animated {
+        animation: progress-bar-stripes 1s linear infinite;
+    }
+
+    @keyframes progress-bar-stripes {
+        0% {
+            background-position: 1rem 0;
+        }
+
+        100% {
+            background-position: 0 0;
+        }
+    }
+
+    .title-input {
+        border: 1px solid #dee2e6;
+        border-radius: 0.25rem;
+        padding: 0.25rem 0.5rem;
+        font-size: 0.875rem;
+        width: 100%;
+        transition: border-color 0.15s ease-in-out;
+    }
+
+    .title-input:focus {
+        outline: none;
+        border-color: #86b7fe;
+        box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+    }
+
+    .toast {
+        z-index: 9999;
+    }
+</style>
+
+<script>
+    // Global variables
+    let streams = [];
+    let updateInterval;
+    let selectedVideos = [];
+    let playlist = [];
+    let galleryVideos = [];
+    let retryCount = 0;
+    const MAX_RETRIES = 3;
+    let youtubeTokenData = null;
+    let availableTokens = [];
+
+    // Initialize on page load
+    document.addEventListener('DOMContentLoaded', function () {
+        console.log('Dashboard loading...');
+        loadStreams();
+        loadGalleryData();
+        loadTokensCount();
+        loadAvailableTokens();
+        startAutoUpdate();
+        refreshSystemStatus();
+    });
+
+    // System status refresh
+    function refreshSystemStatus() {
+        fetch('/api/system/status')
+            .then(response => {
+                if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+                return response.json();
+            })
+            .then(data => {
+                if (!data) {
+                    console.error('No data received from system status API');
+                    addLogMessage('❌ No data received from system status');
+                    return;
+                }
+                if (data.success) {
+                    // Update uptime
+                    const uptimeElement = document.getElementById('total-uptime');
+                    if (uptimeElement && data.system && data.system.uptime) {
+                        const hours = Math.floor(data.system.uptime / 3600);
+                        const minutes = Math.floor((data.system.uptime % 3600) / 60);
+                        uptimeElement.textContent = `${hours}h ${minutes}m`;
+                    }
+
+                    // Update FFmpeg status
+                    updateFFmpegStatus(data.system && data.system.ffmpeg ? data.system.ffmpeg : null);
+
+                    // Update disk status
+                    updateDiskStatus(data.system && data.system.disk_usage ? data.system.disk_usage : null);
+
+                    // Log system status
+                    const ffmpegStatus = (data.system && data.system.ffmpeg && data.system.ffmpeg.success) ? '✅' : '❌';
+                    const diskUsage = (data.system && data.system.disk_usage && data.system.disk_usage.usage_percent) ?
+                        data.system.disk_usage.usage_percent.toFixed(1) : 'N/A';
+                    addLogMessage(`📊 System status - FFmpeg: ${ffmpegStatus}, Disk: ${diskUsage}%`);
+                } else {
+                    const errorMsg = data.error || 'Unknown error';
+                    console.error('System status API error:', errorMsg);
+                    addLogMessage(`❌ System status error: ${errorMsg}`);
+                }
+            })
+            .catch(error => {
+                console.error('Error refreshing system status:', error);
+                addLogMessage('❌ Error refreshing system status');
+            });
+    }
+
+    // Update FFmpeg status in UI
+    function updateFFmpegStatus(ffmpegData) {
+        const ffmpegStatusContainer = document.getElementById('ffmpeg-status-container');
+        const ffmpegStatusText = document.getElementById('ffmpeg-status-text');
+
+        if (ffmpegStatusContainer && ffmpegStatusText) {
+            if (ffmpegData && ffmpegData.success) {
+                ffmpegStatusContainer.innerHTML = `
+                    <i class="fas fa-check-circle fa-2x text-success"></i>
+                    <div class="small mt-1">FFmpeg</div>
+                    <div class="fw-bold text-success">Working</div>
+                `;
+                ffmpegStatusText.textContent = 'Working';
+                ffmpegStatusText.className = 'fw-bold text-success';
+            } else {
+                ffmpegStatusContainer.innerHTML = `
+                    <i class="fas fa-times-circle fa-2x text-danger"></i>
+                    <div class="small mt-1">FFmpeg</div>
+                    <div class="fw-bold text-danger">Error</div>
+                `;
+                ffmpegStatusText.textContent = 'Error';
+                ffmpegStatusText.className = 'fw-bold text-danger';
+
+                const errorMsg = ffmpegData ? ffmpegData.error : 'FFmpeg not found';
+                addLogMessage(`❌ FFmpeg Error: ${errorMsg}`);
+            }
+        }
+    }
+
+    // Update disk status in UI
+    function updateDiskStatus(diskData) {
+        const diskStatusContainer = document.getElementById('disk-status-container');
+        const diskStatusText = document.getElementById('disk-status-text');
+
+        if (diskStatusContainer && diskStatusText) {
+            if (diskData && !diskData.error) {
+                const usagePercent = diskData.usage_percent;
+                const statusClass = usagePercent > 80 ? 'text-danger' :
+                    usagePercent > 60 ? 'text-warning' : 'text-success';
+
+                diskStatusContainer.innerHTML = `
+                    <i class="fas fa-hdd fa-2x ${statusClass.replace('text', 'text')}"></i>
+                    <div class="small mt-1">Disk Space</div>
+                    <div class="fw-bold ${statusClass}">${usagePercent}%</div>
+                `;
+                diskStatusText.textContent = `${usagePercent}%`;
+                diskStatusText.className = `fw-bold ${statusClass}`;
+            } else {
+                diskStatusContainer.innerHTML = `
+                    <i class="fas fa-exclamation-triangle fa-2x text-warning"></i>
+                    <div class="small mt-1">Disk Space</div>
+                    <div class="fw-bold text-warning">Unknown</div>
+                `;
+                diskStatusText.textContent = 'Unknown';
+                diskStatusText.className = 'fw-bold text-warning';
+            }
+        }
+    }
+
+    // Load tokens count
+    function loadTokensCount() {
+        fetch('/api/tokens')
+            .then(response => {
+                if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+                return response.json();
+            })
+            .then(data => {
+                if (data.success) {
+                    const totalTokensElement = document.getElementById('total-tokens');
+                    if (totalTokensElement && data.tokens) {
+                        totalTokensElement.textContent = data.tokens.length;
+                    }
+                } else {
+                    console.error('Tokens API error:', data.error || 'Unknown error');
+                }
+            })
+            .catch(error => {
+                console.error('Error loading tokens count:', error);
+            });
+    }
+
+    // Load available tokens
+    function loadAvailableTokens() {
+        fetch('/api/tokens')
+            .then(response => {
+                if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+                return response.json();
+            })
+            .then(data => {
+                if (data.success) {
+                    availableTokens = data.tokens || [];
+                    updateTokenSelect();
+                    addLogMessage(`🔑 Loaded ${availableTokens.length} YouTube tokens`);
+                } else {
+                    const errorMsg = data.error || 'Unknown error';
+                    console.error('Tokens API error:', errorMsg);
+                    addLogMessage(`❌ Tokens API error: ${errorMsg}`);
+                }
+            })
+            .catch(error => {
+                console.error('Error loading available tokens:', error);
+                addLogMessage('❌ Error loading YouTube tokens');
+            });
+    }
+
+    // Update token select dropdown
+    function updateTokenSelect() {
+        const select = document.getElementById('tokenSelect');
+        if (!select) return;
+
+        // Clear existing options except the first one
+        while (select.options.length > 1) {
+            select.remove(1);
+        }
+
+        // Add tokens to dropdown
+        availableTokens.forEach(token => {
+            const option = document.createElement('option');
+            option.value = token.id;
+
+            // Create option text
+            let optionText = token.account && token.account !== 'Unknown Account' ?
+                token.account : 'Token ' + token.id.substring(0, 8);
+
+            // Add expiry info
+            if (token.is_expired) {
+                optionText += ' (❌ Expired)';
+            } else if (token.expiry !== 'Unknown') {
+                const expiryDate = new Date(token.expiry);
+                const now = new Date();
+                const daysUntilExpiry = Math.ceil((expiryDate - now) / (1000 * 60 * 60 * 24));
+                if (daysUntilExpiry <= 1) {
+                    optionText += ' (⚠️ Expires today)';
+                } else if (daysUntilExpiry <= 7) {
+                    optionText += ` (⚠️ Expires in ${daysUntilExpiry} days)`;
+                } else {
+                    optionText += ' (✅ Valid)';
+                }
+            } else {
+                optionText += ' (⚠️ Unknown status)';
+            }
+
+            option.textContent = optionText;
+            option.disabled = token.is_expired;
+            select.appendChild(option);
+        });
+    }
+
+    // Handle token selection
+    function handleTokenSelection() {
+        const tokenSelect = document.getElementById('tokenSelect');
+        if (!tokenSelect) return;
+
+        const selectedTokenId = tokenSelect.value;
+        // Reset UI
+        const tokenStatus = document.getElementById('tokenStatus');
+        const tokenAccount = document.getElementById('tokenAccount');
+
+        if (tokenStatus) {
+            tokenStatus.textContent = 'No token selected';
+            tokenStatus.className = 'badge bg-secondary';
+        }
+        if (tokenAccount) tokenAccount.textContent = '-';
+
+        // Clear token data
+        youtubeTokenData = null;
+        if (!selectedTokenId) return;
+
+        // Find selected token
+        const selectedToken = availableTokens.find(token => token.id === selectedTokenId);
+        if (!selectedToken) return;
+
+        // Update UI with token info
+        if (tokenStatus) {
+            tokenStatus.textContent = selectedToken.is_expired ? 'Expired' : 'Valid';
+            tokenStatus.className = selectedToken.is_expired ? 'badge bg-danger' : 'badge bg-success';
+        }
+        if (tokenAccount) {
+            tokenAccount.textContent = selectedToken.account || 'Unknown Account';
+        }
+
+        // Load full token data
+        fetch(`/api/tokens/${selectedTokenId}`)
+            .then(response => {
+                if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+                return response.json();
+            })
+            .then(data => {
+                if (data.success) {
+                    youtubeTokenData = data.token_data;
+                    addLogMessage(`🔑 Selected YouTube token: ${selectedToken.account || 'Unknown Account'}`);
+                } else {
+                    const errorMsg = data.error || 'Unknown error';
+                    console.error('Token details API error:', errorMsg);
+                    addLogMessage(`❌ Token details error: ${errorMsg}`);
+                }
+            })
+            .catch(error => {
+                console.error('Error loading token details:', error);
+                addLogMessage('❌ Error loading token details');
+            });
+    }
+
+    // Refresh token functionality
+    function refreshTokens() {
+        showLoading();
+        loadAvailableTokens();
+
+        // If a token was previously selected, re-select it
+        const currentTokenId = document.getElementById('tokenSelect')?.value;
+        if (currentTokenId) {
+            setTimeout(() => {
+                const tokenSelect = document.getElementById('tokenSelect');
+                if (tokenSelect) {
+                    tokenSelect.value = currentTokenId;
+                    handleTokenSelection();
+                }
+            }, 500);
+        }
+
+        hideLoading();
+        addLogMessage('🔄 Token list refreshed');
+    }
+
+    // Test selected token functionality
+    function testSelectedToken() {
+        const selectedTokenId = document.getElementById('tokenSelect')?.value;
+        if (!selectedTokenId) {
+            showNotification('Please select a token first!', 'warning');
+            return;
+        }
+
+        showLoading();
+        addLogMessage(`🧪 Testing token: ${selectedTokenId}`);
+
+        // Try to refresh the token as a test
+        fetch(`/api/tokens/${selectedTokenId}/refresh`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                token_id: selectedTokenId,
+                test_only: true
+            })
+        })
+            .then(response => {
+                if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+                return response.json();
+            })
+            .then(data => {
+                hideLoading();
+                if (!data) {
+                    console.error('No data received from token test API');
+                    showNotification('❌ No response from token test', 'error');
+                    return;
+                }
+
+                if (data.success) {
+                    showNotification('✅ Token test successful! Token is valid and can be refreshed.', 'success');
+                    addLogMessage(`✅ Token test successful: ${selectedTokenId}`);
+
+                    // Update token status
+                    const tokenStatus = document.getElementById('tokenStatus');
+                    if (tokenStatus) {
+                        tokenStatus.textContent = 'Valid & Tested';
+                        tokenStatus.className = 'badge bg-success';
+                    }
+
+                    // Refresh the token list to get updated expiry info
+                    setTimeout(refreshTokens, 1000);
+                } else {
+                    showNotification(`❌ Token test failed: ${data.error}`, 'error');
+                    addLogMessage(`❌ Token test failed: ${data.error}`);
+
+                    // Update token status
+                    const tokenStatus = document.getElementById('tokenStatus');
+                    if (tokenStatus) {
+                        tokenStatus.textContent = 'Test Failed';
+                        tokenStatus.className = 'badge bg-danger';
+                    }
+                }
+            })
+            .catch(error => {
+                hideLoading();
+                console.error('Token test error:', error);
+                showNotification('❌ Network error during token test', 'error');
+                addLogMessage('❌ Network error during token test');
+            });
+    }
+
+    // Refresh token list
+    function refreshTokenList() {
+        refreshTokens();
+    }
+
+    // Load gallery data from API
+    async function loadGalleryData() {
+        try {
+            const videosResponse = await fetch('/api/videos');
+            if (!videosResponse.ok) throw new Error(`HTTP error! Status: ${videosResponse.status}`);
+
+            const videosData = await videosResponse.json();
+            if (!videosData) {
+                console.error('No data received from videos API');
+                addLogMessage('❌ No data received from videos API');
+                return;
+            }
+
+            if (videosData.success) {
+                galleryVideos = videosData.videos || [];
+            } else {
+                console.error('Videos API error:', videosData.error || 'Unknown error');
+                addLogMessage(`❌ Videos API error: ${videosData.error || 'Unknown error'}`);
+            }
+
+            renderVideoGallery();
+            addLogMessage(`📹 Loaded ${galleryVideos.length} videos from gallery`);
+        } catch (error) {
+            console.error('Error loading gallery:', error);
+            addLogMessage('❌ Error loading gallery data');
+        }
+    }
+
+    // Render video gallery with selection
+    function renderVideoGallery() {
+        const container = document.getElementById('videoGallery');
+        if (!container) return;
+
+        if (!galleryVideos || galleryVideos.length === 0) {
+            container.innerHTML = `
+            <div class="text-center py-4">
+                <i class="fas fa-video fa-3x text-muted mb-3"></i>
+                <p class="text-muted">No videos in gallery</p>
+                <button class="btn btn-primary btn-sm" onclick="openUploadPage()">
+                    <i class="fas fa-upload"></i> Upload Videos
+                </button>
+            </div>
+        `;
+            return;
+        }
+
+        container.innerHTML = galleryVideos.map((video, index) => {
+            const isSelected = selectedVideos.some(v => v.id === video.id);
+            return `
+            <div class="gallery-item ${isSelected ? 'selected' : ''}" data-video-id="${video.id}" onclick="toggleVideoSelection('${video.id}')">
+                <div class="gallery-thumbnail">
+                    ${video.thumbnail_url ?
+                    `<img src="${video.thumbnail_url}" alt="${video.title}" class="img-fluid">` :
+                    `<div class="no-thumbnail"><i class="fas fa-video fa-2x text-muted"></i></div>`
+                }
+                    <div class="gallery-overlay">
+                        <i class="fas fa-${isSelected ? 'check-circle text-success' : 'plus-circle text-primary'}"></i>
+                    </div>
+                    <div class="gallery-duration">${formatDuration(video.duration || 0)}</div>
+                </div>
+                <div class="gallery-info">
+                    <div class="gallery-title" title="${video.title}">${truncateText(video.title, 15)}</div>
+                    <div class="gallery-size">${formatFileSize(video.file_size)}</div>
+                </div>
+            </div>
+        `;
+        }).join('');
+    }
+
+    // Toggle video selection
+    function toggleVideoSelection(videoId) {
+        const video = galleryVideos.find(v => v.id === videoId);
+        if (!video) return;
+
+        const existingIndex = selectedVideos.findIndex(v => v.id === videoId);
+        if (existingIndex > -1) {
+            selectedVideos.splice(existingIndex, 1);
+        } else {
+            selectedVideos.push(video);
+        }
+
+        updateVideoSelectionDisplay();
+        renderVideoGallery();
+    }
+
+    // Update selection displays
+    function updateVideoSelectionDisplay() {
+        const selectedVideoCount = document.getElementById('selectedVideoCount');
+        if (selectedVideoCount) {
+            selectedVideoCount.textContent = selectedVideos.length;
+        }
+    }
+
+    // Selection functions
+    function selectAllVideos() {
+        selectedVideos = [...galleryVideos];
+        updateVideoSelectionDisplay();
+        renderVideoGallery();
+        addLogMessage(`✅ Selected all ${selectedVideos.length} videos`);
+    }
+
+    function clearVideoSelection() {
+        selectedVideos = [];
+        updateVideoSelectionDisplay();
+        renderVideoGallery();
+        addLogMessage('🗑️ Cleared video selection');
+    }
+
+    // Auto-match thumbnails with videos
+    function autoMatchThumbnailsToVideos() {
+        if (selectedVideos.length === 0) {
+            showNotification('Please select videos first!', 'warning');
+            return;
+        }
+
+        showLoading();
+        const videoIds = selectedVideos.map(video => video.id);
+
+        fetch('/api/auto-match', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ video_ids: videoIds })
+        })
+            .then(response => {
+                if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+                return response.json();
+            })
+            .then(data => {
+                hideLoading();
+                if (!data) {
+                    console.error('No data received from auto-match API');
+                    showNotification('❌ No response from auto-match', 'error');
+                    return;
+                }
+
+                if (data.success) {
+                    showNotification(`🎯 Auto-matched ${data.matched_count}/${data.total_videos} thumbnails`, 'success');
+                    addLogMessage(`🎯 Auto-matched ${data.matched_count}/${data.total_videos} thumbnails`);
+                    // Reload gallery to show updated matches
+                    loadGalleryData();
+                } else {
+                    showNotification('Error auto-matching thumbnails: ' + data.error, 'error');
+                }
+            })
+            .catch(error => {
+                hideLoading();
+                console.error('Auto-match error:', error);
+                showNotification('Network error during auto-match', 'error');
+            });
+    }
+
+    // Search/filter functions
+    function filterVideos() {
+        const searchTerm = document.getElementById('videoSearchInput')?.value.toLowerCase() || '';
+        const galleryItems = document.querySelectorAll('#videoGallery .gallery-item');
+
+        galleryItems.forEach(item => {
+            const videoId = item.dataset.videoId;
+            const video = galleryVideos.find(v => v.id === videoId);
+            const matches = video && (
+                video.title.toLowerCase().includes(searchTerm) ||
+                video.filename.toLowerCase().includes(searchTerm)
+            );
+            item.style.display = matches ? 'block' : 'none';
+        });
+    }
+
+    // Refresh gallery data
+    function refreshVideoGallery() {
+        loadGalleryData();
+        addLogMessage('🔄 Video gallery refreshed');
+    }
+
+    // Generate playlist from selected items
+    function generatePlaylist() {
+        if (!selectedVideos || selectedVideos.length === 0) {
+            alert('Please select videos first!');
+            return;
+        }
+
+        playlist = [];
+        const videoDuration = parseFloat(document.getElementById('videoDuration')?.value) || 3;
+
+        // Create playlist items for each selected video
+        selectedVideos.forEach((video, index) => {
+            const videoName = video.filename.split('.')[0];
+            let title = "🔴 LIVE: " + (video.title || videoName.replace(/[-_]/g, ' '));
+
+            playlist.push({
+                title: title,
+                video: video.filename,
+                thumbnail: video.thumbnail_url ? video.filename.split('.')[0] + '.jpg' : '',
+                duration: videoDuration,
+                status: 'ready',
+                video_id: video.id,
+                thumbnail_id: null
+            });
+        });
+
+        updatePlaylistTable();
+        addLogMessage(`✨ Generated playlist with ${playlist.length} items`);
+    }
+
+    // Playlist functions
+    function updatePlaylistTable() {
+        const tbody = document.getElementById('playlistTableBody');
+        const countElement = document.getElementById('playlistCount');
+        const readyElement = document.getElementById('playlistReady');
+        const durationElement = document.getElementById('playlistDuration');
+
+        if (!tbody || !countElement || !readyElement || !durationElement) return;
+
+        const readyCount = playlist.filter(item => item.status === 'ready').length;
+        const totalDuration = playlist.reduce((acc, item) => {
+            const duration = item.duration || 3;
+            return acc + (duration === 0 ? 0 : duration);
+        }, 0);
+
+        countElement.textContent = playlist.length;
+        readyElement.textContent = readyCount;
+
+        // Handle duration display for infinite streams
+        const infiniteStreams = playlist.filter(item => item.duration === 0).length;
+        let durationText = `${Math.floor(totalDuration)}h ${Math.round((totalDuration % 1) * 60)}m`;
+        if (infiniteStreams > 0) {
+            durationText += ` (+${infiniteStreams} ∞)`;
+        }
+        durationElement.textContent = durationText;
+
+        if (playlist.length === 0) {
+            tbody.innerHTML = `
+            <tr>
+                <td colspan="4" class="text-center text-muted py-3">
+                    <i class="fas fa-info-circle"></i> Select videos and click "Generate"
+                </td>
+            </tr>
+        `;
+            return;
+        }
+
+        tbody.innerHTML = playlist.map((item, index) => {
+            const durationDisplay = item.duration === 0 ? '∞' : `${item.duration}h`;
+            return `
+            <tr>
+                <td>${index + 1}</td>
+                <td>
+                    <input type="text" class="title-input" value="${item.title}" 
+                           onchange="updatePlaylistTitle(${index}, this.value)"
+                           placeholder="Enter title...">
+                </td>
+                <td>${durationDisplay}</td>
+                <td>
+                    <button class="btn btn-sm btn-outline-danger" onclick="removePlaylistItem(${index})">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </td>
+            </tr>
+        `;
+        }).join('');
+    }
+
+    function updatePlaylistTitle(index, newTitle) {
+        if (playlist[index]) {
+            playlist[index].title = newTitle;
+            addLogMessage(`✏️ Updated title for item ${index + 1}: ${newTitle}`);
+        }
+    }
+
+    function removePlaylistItem(index) {
+        playlist.splice(index, 1);
+        updatePlaylistTable();
+    }
+
+    function shufflePlaylist() {
+        for (let i = playlist.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [playlist[i], playlist[j]] = [playlist[j], playlist[i]];
+        }
+        updatePlaylistTable();
+        addLogMessage('🔀 Playlist shuffled');
+    }
+
+    function clearPlaylist() {
+        if (confirm('Clear all playlist items?')) {
+            playlist = [];
+            updatePlaylistTable();
+            addLogMessage('🗑️ Playlist cleared');
+        }
+    }
+
+    // Stream monitoring
+    function monitorStreamHealth() {
+        // Update health counters
+        const healthy = streams.filter(s => s.active && !s.retrying).length;
+        const retrying = streams.filter(s => s.retrying).length;
+        const failed = streams.filter(s => s.failed).length;
+
+        const healthyCount = document.getElementById('healthy-count');
+        const retryCountElement = document.getElementById('retry-count');
+        const failedCount = document.getElementById('failed-count');
+
+        if (healthyCount) healthyCount.textContent = healthy;
+        if (retryCountElement) retryCountElement.textContent = retrying;
+        if (failedCount) failedCount.textContent = failed;
+    }
+
+    // Load streams from API
+    function loadStreams() {
+        fetch('/api/streams')
+            .then(response => {
+                if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+                return response.json();
+            })
+            .then(data => {
+                if (!data) {
+                    console.error('No data received from streams API');
+                    addLogMessage('❌ No data received from streams API');
+                    return;
+                }
+
+                if (data.success) {
+                    streams = data.streams || [];
+                    renderStreams();
+                    updateStats();
+                    monitorStreamHealth();
+                } else {
+                    const errorMsg = data.error || 'Unknown error';
+                    console.error('Streams API error:', errorMsg);
+                    addLogMessage(`❌ Streams API error: ${errorMsg}`);
+                }
+            })
+            .catch(error => {
+                console.error('Error loading streams:', error);
+                addLogMessage('❌ Error loading streams');
+            });
+    }
+
+    // Render streams in UI
+    function renderStreams() {
+        const container = document.getElementById('streams-container');
+        if (!container) return;
+
+        if (!streams || streams.length === 0) {
+            container.innerHTML = `
+            <div class="text-center py-5">
+                <i class="fas fa-broadcast-tower fa-3x text-muted mb-3"></i>
+                <p class="text-muted">No auto-live streams configured yet</p>
+                <button class="btn btn-primary" onclick="showAddStreamModal()">
+                    <i class="fas fa-plus"></i> Create your first stream
+                </button>
+            </div>
+        `;
+            return;
+        }
+
+        container.innerHTML = streams.map(stream => `
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="row align-items-center">
+                    <div class="col-md-8">
+                        <div class="d-flex align-items-center mb-2">
+                            <span class="badge ${stream.active ? 'bg-danger' : 'bg-secondary'} me-2">
+                                ${stream.active ? '🔴 LIVE' : '⚫ OFFLINE'}
+                            </span>
+                            <h6 class="mb-0">${stream.name}</h6>
+                            <span class="badge bg-info ms-2">${getEncodingModeDisplay(stream.encoding_mode)}</span>
+                            ${stream.retrying ? '<span class="badge bg-warning ms-1">Retrying</span>' : ''}
+                            ${stream.has_youtube_token ? '<span class="badge bg-success ms-1"><i class="fab fa-youtube"></i> Token</span>' : ''}
+                        </div>
+                        <div class="text-muted small">
+                            <i class="fas fa-video"></i> ${stream.playlist_count || 0} videos | 
+                            <i class="fas fa-clock"></i> ${stream.video_duration === 0 ? '∞ Live forever' : `${stream.video_duration || 3}h per video`} |
+                            <i class="fas fa-repeat"></i> Repeat: ${stream.repeat_all ? 'ON' : 'OFF'}
+                            ${stream.current_video ? ` | Playing: ${stream.current_video}` : ''}
+                        </div>
+                        ${stream.active ? `
+                            <div class="progress mt-2" style="height: 10px;">
+                                <div class="progress-bar ${stream.video_duration === 0 ? 'progress-bar-animated' : ''} bg-success" style="width: ${stream.progress || 0}%"></div>
+                            </div>
+                        ` : ''}
+                    </div>
+                    <div class="col-md-4 text-end">
+                        ${stream.active ?
+                `<button class="btn btn-danger btn-sm" onclick="stopStream('${stream.id}')">
+                                <i class="fas fa-stop"></i> Stop
+                            </button>` :
+                `<button class="btn btn-success btn-sm" onclick="startStream('${stream.id}')">
+                                <i class="fas fa-play"></i> Start
+                            </button>`
+            }
+                        <button class="btn btn-primary btn-sm" onclick="editStream('${stream.id}')">
+                            <i class="fas fa-edit"></i> Edit
+                        </button>
+                        <button class="btn btn-outline-danger btn-sm" onclick="deleteStream('${stream.id}')">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `).join('');
+    }
+
+    // Show add stream modal
+    function showAddStreamModal() {
+        const autoLiveForm = document.getElementById('autoLiveForm');
+        if (autoLiveForm) autoLiveForm.reset();
+
+        const noEncodingToggle = document.getElementById('noEncodingToggle');
+        if (noEncodingToggle) noEncodingToggle.checked = true;
+
+        const videoDuration = document.getElementById('videoDuration');
+        if (videoDuration) videoDuration.value = 3;
+
+        toggleEncodingMode();
+        selectedVideos = [];
+        playlist = [];
+        youtubeTokenData = null;
+        updateVideoSelectionDisplay();
+        updatePlaylistTable();
+
+        // Load available tokens
+        loadAvailableTokens();
+
+        const modal = new bootstrap.Modal(document.getElementById('addStreamModal'));
+        if (modal) modal.show();
+    }
+
+    // Toggle Functions
+    function toggleEncodingMode() {
+        const isNoEncoding = document.getElementById('noEncodingToggle')?.checked;
+        const customSettings = document.getElementById('customEncodingSettings');
+        const description = document.getElementById('encodingDescription');
+
+        if (customSettings) {
+            customSettings.style.display = isNoEncoding ? 'none' : 'block';
+        }
+
+        if (description) {
+            description.textContent = isNoEncoding ?
+                'Copy original quality - 10+ streams, 5-10% CPU each' :
+                'Custom encoding - Quality will be re-encoded';
+        }
+    }
+
+    function togglePassword(fieldId) {
+        const field = document.getElementById(fieldId);
+        const icon = document.getElementById(fieldId + 'Icon');
+        if (!field || !icon) return;
+
+        if (field.type === 'password') {
+            field.type = 'text';
+            icon.className = 'fas fa-eye-slash';
+        } else {
+            field.type = 'password';
+            icon.className = 'fas fa-eye';
+        }
+    }
+
+    // Stream Management Functions
+    function createAutoLiveStream() {
+        const channelName = document.getElementById('channelName')?.value;
+        const streamKey = document.getElementById('streamKey')?.value;
+
+        if (!channelName) {
+            showNotification('Please enter a channel name', 'error');
+            return;
+        }
+
+        if (!streamKey) {
+            showNotification('Please enter a stream key', 'error');
+            return;
+        }
+
+        if (!playlist || playlist.length === 0) {
+            showNotification('Please generate a playlist first (select videos and click Generate)', 'error');
+            return;
+        }
+
+        const selectedTokenId = document.getElementById('tokenSelect')?.value;
+        const streamData = {
+            name: channelName,
+            stream_key: streamKey,
+            playlist: playlist,
+            video_duration: parseFloat(document.getElementById('videoDuration')?.value) || 3,
+            start_time: document.getElementById('startTime')?.value,
+            encoding_mode: document.getElementById('noEncodingToggle')?.checked ? 'no_encoding' : 'custom',
+            bitrate: document.getElementById('noEncodingToggle')?.checked ? null : document.getElementById('bitrate')?.value,
+            live_now: document.getElementById('liveNow')?.checked,
+            repeat_all: document.getElementById('repeatAll')?.checked,
+            auto_reconnect: document.getElementById('autoReconnect')?.checked,
+            auto_upload_thumbnails: document.getElementById('autoUploadThumbnails')?.checked,
+            youtube_token_id: selectedTokenId || null,
+            privacy_setting: 'public',
+            stream_type: 'auto_live'
+        };
+
+        showLoading();
+
+        fetch('/api/streams', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(streamData)
+        })
+            .then(response => {
+                if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+                return response.json();
+            })
+            .then(data => {
+                hideLoading();
+                if (!data) {
+                    console.error('No data received from create stream API');
+                    showNotification('❌ No response from create stream', 'error');
+                    return;
+                }
+
+                if (data.success) {
+                    showNotification('🎉 Auto-Live Stream created successfully!', 'success');
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('addStreamModal'));
+                    if (modal) modal.hide();
+
+                    const durationText = streamData.video_duration === 0 ? ' (∞ live forever)' : ` (${streamData.video_duration}h per video)`;
+                    const tokenText = selectedTokenId ? ' with YouTube token' : '';
+                    addLogMessage(`✨ Created auto-live stream: ${channelName} with ${streamData.playlist.length} videos${durationText}${tokenText}`);
+                    loadStreams();
+                } else {
+                    showNotification('Error: ' + data.error, 'error');
+                }
+            })
+            .catch(error => {
+                hideLoading();
+                console.error('Error:', error);
+                showNotification('Error creating auto-live stream', 'error');
+            });
+    }
+
+    function editStream(streamId) {
+        const stream = streams.find(s => s.id === streamId);
+        if (!stream) return;
+
+        const editStreamId = document.getElementById('editStreamId');
+        const editChannelName = document.getElementById('editChannelName');
+        const editStreamKey = document.getElementById('editStreamKey');
+        const editVideoDuration = document.getElementById('editVideoDuration');
+        const editLiveNow = document.getElementById('editLiveNow');
+        const editRepeatAll = document.getElementById('editRepeatAll');
+        const editAutoReconnect = document.getElementById('editAutoReconnect');
+
+        if (editStreamId) editStreamId.value = stream.id;
+        if (editChannelName) editChannelName.value = stream.name;
+        if (editStreamKey) editStreamKey.value = '';
+        if (editVideoDuration) editVideoDuration.value = stream.video_duration || 3;
+        if (editLiveNow) editLiveNow.checked = stream.live_now || false;
+        if (editRepeatAll) editRepeatAll.checked = stream.repeat_all || false;
+        if (editAutoReconnect) editAutoReconnect.checked = stream.auto_reconnect || true;
+
+        const modal = new bootstrap.Modal(document.getElementById('editStreamModal'));
+        if (modal) modal.show();
+    }
+
+    function updateStream() {
+        const streamId = document.getElementById('editStreamId')?.value;
+        const updateData = {
+            name: document.getElementById('editChannelName')?.value,
+            video_duration: parseFloat(document.getElementById('editVideoDuration')?.value),
+            live_now: document.getElementById('editLiveNow')?.checked,
+            repeat_all: document.getElementById('editRepeatAll')?.checked,
+            auto_reconnect: document.getElementById('editAutoReconnect')?.checked
+        };
+
+        const streamKey = document.getElementById('editStreamKey')?.value;
+        if (streamKey) updateData.stream_key = streamKey;
+
+        showLoading();
+
+        fetch(`/api/streams/${streamId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(updateData)
+        })
+            .then(response => {
+                if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+                return response.json();
+            })
+            .then(data => {
+                hideLoading();
+                if (!data) {
+                    console.error('No data received from update stream API');
+                    showNotification('❌ No response from update stream', 'error');
+                    return;
+                }
+
+                if (data.success) {
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('editStreamModal'));
+                    if (modal) modal.hide();
+
+                    const durationText = updateData.video_duration === 0 ? ' (∞ live forever)' : ` (${updateData.video_duration}h per video)`;
+                    addLogMessage(`✏️ Updated stream: ${updateData.name}${durationText}`);
+                    loadStreams();
+                } else {
+                    showNotification('Error updating stream: ' + data.error, 'error');
+                }
+            })
+            .catch(error => {
+                hideLoading();
+                console.error('Error:', error);
+                showNotification('Error updating stream', 'error');
+            });
+    }
+
+    function startStream(streamId) {
+        showLoading();
+
+        fetch(`/api/streams/${streamId}/start`, { method: 'POST' })
+            .then(response => {
+                if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+                return response.json();
+            })
+            .then(data => {
+                hideLoading();
+                if (!data) {
+                    console.error('No data received from start stream API');
+                    showNotification('❌ No response from start stream', 'error');
+                    return;
+                }
+
+                if (data.success) {
+                    addLogMessage(`🚀 Started stream: ${getStreamName(streamId)}`);
+                    loadStreams();
+                } else {
+                    showNotification('Error: ' + data.error, 'error');
+                }
+            })
+            .catch(error => {
+                hideLoading();
+                console.error('Error:', error);
+                showNotification('Error starting stream', 'error');
+            });
+    }
+
+    function stopStream(streamId) {
+        showLoading();
+
+        fetch(`/api/streams/${streamId}/stop`, { method: 'POST' })
+            .then(response => {
+                if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+                return response.json();
+            })
+            .then(data => {
+                hideLoading();
+                if (!data) {
+                    console.error('No data received from stop stream API');
+                    showNotification('❌ No response from stop stream', 'error');
+                    return;
+                }
+
+                if (data.success) {
+                    addLogMessage(`⚫ Stopped stream: ${getStreamName(streamId)}`);
+                    retryCount = 0;
+                    loadStreams();
+                } else {
+                    showNotification('Error: ' + data.error, 'error');
+                }
+            })
+            .catch(error => {
+                hideLoading();
+                console.error('Error:', error);
+                showNotification('Error stopping stream', 'error');
+            });
+    }
+
+    function deleteStream(streamId) {
+        const streamName = getStreamName(streamId);
+        if (confirm(`Delete stream "${streamName}"?\n\nThis action cannot be undone.`)) {
+            showLoading();
+
+            fetch(`/api/streams/${streamId}`, { method: 'DELETE' })
+                .then(response => {
+                    if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+                    return response.json();
+                })
+                .then(data => {
+                    hideLoading();
+                    if (!data) {
+                        console.error('No data received from delete stream API');
+                        showNotification('❌ No response from delete stream', 'error');
+                        return;
+                    }
+
+                    if (data.success) {
+                        addLogMessage(`🗑️ Deleted stream: ${streamName}`);
+                        loadStreams();
+                    } else {
+                        showNotification('Error: ' + data.error, 'error');
+                    }
+                })
+                .catch(error => {
+                    hideLoading();
+                    console.error('Error:', error);
+                    showNotification('Error deleting stream', 'error');
+                });
+        }
+    }
+
+    function startAllStreams() {
+        if (confirm('Start all auto-live streams?')) {
+            showLoading();
+
+            fetch('/api/streams/start-all', { method: 'POST' })
+                .then(response => {
+                    if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+                    return response.json();
+                })
+                .then(data => {
+                    hideLoading();
+                    if (!data) {
+                        console.error('No data received from start all streams API');
+                        showNotification('❌ No response from start all streams', 'error');
+                        return;
+                    }
+
+                    if (data.success) {
+                        addLogMessage('🚀 Started all streams');
+                        loadStreams();
+                    } else {
+                        showNotification('Error: ' + data.error, 'error');
+                    }
+                })
+                .catch(error => {
+                    hideLoading();
+                    console.error('Error:', error);
+                    showNotification('Error starting all streams', 'error');
+                });
+        }
+    }
+
+    function stopAllStreams() {
+        if (confirm('Stop all auto-live streams?')) {
+            showLoading();
+
+            fetch('/api/streams/stop-all', { method: 'POST' })
+                .then(response => {
+                    if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+                    return response.json();
+                })
+                .then(data => {
+                    hideLoading();
+                    if (!data) {
+                        console.error('No data received from stop all streams API');
+                        showNotification('❌ No response from stop all streams', 'error');
+                        return;
+                    }
+
+                    if (data.success) {
+                        addLogMessage('⏹️ Stopped all streams');
+                        retryCount = 0;
+                        loadStreams();
+                    } else {
+                        showNotification('Error: ' + data.error, 'error');
+                    }
+                })
+                .catch(error => {
+                    hideLoading();
+                    console.error('Error:', error);
+                    showNotification('Error stopping all streams', 'error');
+                });
+        }
+    }
+
+    // Utility functions
+    function openUploadPage() {
+        window.open('/upload', '_blank');
+        addLogMessage('📁 Upload page opened');
+    }
+
+    function getStreamName(streamId) {
+        const stream = streams.find(s => s.id === streamId);
+        return stream ? stream.name : streamId;
+    }
+
+    function getEncodingModeDisplay(mode) {
+        const modes = {
+            'no_encoding': '🚀 No Encoding',
+            'fast': '⚡ Fast',
+            'standard': '🎯 Standard',
+            'high': '💎 High',
+            'custom': '🔧 Custom'
+        };
+        return modes[mode] || '🚀 No Encoding';
+    }
+
+    function updateStats() {
+        const activeStreams = streams.filter(s => s.active).length;
+        const totalUptime = streams.reduce((acc, s) => acc + (s.elapsed || 0), 0);
+
+        const activeStreamsElement = document.getElementById('active-streams');
+        const totalUptimeElement = document.getElementById('total-uptime');
+
+        if (activeStreamsElement) {
+            activeStreamsElement.textContent = activeStreams;
+        }
+
+        if (totalUptimeElement) {
+            totalUptimeElement.textContent = formatDuration(totalUptime);
+        }
+    }
+
+    // Format time in seconds to readable format
+    function formatDuration(seconds) {
+        const hours = Math.floor(seconds / 3600);
+        const minutes = Math.floor((seconds % 3600) / 60);
+
+        if (hours > 0) {
+            return `${hours}h ${minutes}m`;
+        } else {
+            return `${minutes}m`;
+        }
+    }
+
+    function formatFileSize(bytes) {
+        if (!bytes || bytes === 0) return '0 MB';
+
+        const k = 1024;
+        const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+    }
+
+    function truncateText(text, maxLength) {
+        if (!text) return '';
+        return text.length > maxLength ? text.substring(0, maxLength) + '...' : text;
+    }
+
+    function addLogMessage(message) {
+        const log = document.getElementById('activity-log');
+        if (!log) return;
+
+        const item = document.createElement('div');
+        item.className = 'text-muted small mb-1';
+        item.innerHTML = `<i class="fas fa-info-circle"></i> ${new Date().toLocaleTimeString()} - ${message}`;
+        log.insertBefore(item, log.firstChild);
+
+        while (log.children.length > 15) {
+            log.removeChild(log.lastChild);
+        }
+    }
+
+    function startAutoUpdate() {
+        updateInterval = setInterval(() => {
+            loadStreams();
+            loadTokensCount();
+        }, 10000); // Update every 10 seconds
+
+        addLogMessage('🔄 Auto-update enabled (10s interval)');
+    }
+
+    function showNotification(message, type = 'info', duration = 5000) {
+        // Remove existing notifications
+        const existingToasts = document.querySelectorAll('.toast');
+        existingToasts.forEach(toast => toast.remove());
+
+        const colorClass = {
+            'success': 'bg-success',
+            'error': 'bg-danger',
+            'warning': 'bg-warning',
+            'info': 'bg-info'
+        }[type] || 'bg-info';
+
+        const iconClass = {
+            'success': 'fa-check-circle',
+            'error': 'fa-exclamation-triangle',
+            'warning': 'fa-exclamation-circle',
+            'info': 'fa-info-circle'
+        }[type] || 'fa-info-circle';
+
+        const toast = document.createElement('div');
+        toast.className = `toast position-fixed top-0 end-0 m-3`;
+        toast.style.zIndex = '9999';
+        toast.innerHTML = `
+        <div class="toast-header ${colorClass} text-white">
+            <i class="fas ${iconClass} me-2"></i>
+            <strong class="me-auto">Auto-Live System</strong>
+            <small class="text-white-50">${new Date().toLocaleTimeString()}</small>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast"></button>
+        </div>
+        <div class="toast-body">
+            ${message}
+        </div>
+    `;
+
+        document.body.appendChild(toast);
+
+        const bsToast = new bootstrap.Toast(toast, {
+            autohide: true,
+            delay: duration
+        });
+
+        bsToast.show();
+
+        toast.addEventListener('hidden.bs.toast', () => {
+            toast.remove();
+        });
+    }
+
+    function showLoading() {
+        // Create loading overlay
+        let loading = document.getElementById('loadingOverlay');
+        if (loading) return; // Avoid multiple loading overlays
+
+        loading = document.createElement('div');
+        loading.id = 'loadingOverlay';
+        loading.className = 'position-fixed top-0 start-0 w-100 h-100 d-flex justify-content-center align-items-center';
+        loading.style.cssText = 'background: rgba(0,0,0,0.5); z-index: 9998;';
+        loading.innerHTML = `
+        <div class="bg-white p-4 rounded shadow text-center">
+            <div class="spinner-border text-primary mb-3" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mb-0">Processing...</p>
+        </div>
+    `;
+
+        document.body.appendChild(loading);
+    }
+
+    function hideLoading() {
+        const loading = document.getElementById('loadingOverlay');
+        if (loading) {
+            loading.remove();
+        }
+    }
+
+    console.log('✅ Dashboard loaded successfully');
+</script>
+{% endblock %}

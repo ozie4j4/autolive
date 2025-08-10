@@ -1,0 +1,22 @@
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.log
+.env
+.DS_Store
+uploads/videos/*
+uploads/thumbnails/*
+tokens/*
+csv_uploads/*
+playlists/*
+logs/*
+# keep folder but ignore files
+!uploads/.gitkeep
+!uploads/videos/.gitkeep
+!uploads/thumbnails/.gitkeep
+!tokens/.gitkeep
+!csv_uploads/.gitkeep
+!playlists/.gitkeep
+!logs/.gitkeep

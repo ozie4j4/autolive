@@ -1,0 +1,1420 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="fab fa-youtube"></i> YouTube Token Manager
+                </h5>
+                <div>
+                    <button class="btn btn-primary btn-sm" onclick="showUploadTokenModal()">
+                        <i class="fas fa-plus"></i> Upload New Token
+                    </button>
+                    <button class="btn btn-success btn-sm" onclick="refreshTokenList()">
+                        <i class="fas fa-sync"></i> Refresh
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div id="tokens-container">
+                    <div class="text-center py-5">
+                        <i class="fas fa-key fa-3x text-muted mb-3"></i>
+                        <p class="text-muted">Loading tokens...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Upload Token Modal -->
+<div class="modal fade" id="uploadTokenModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-key"></i> Upload YouTube Token
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle"></i>
+                    <strong>How to get YouTube Token:</strong>
+                    <ol class="mt-2 mb-0">
+                        <li>Go to <a href="https://console.cloud.google.com/apis/credentials" target="_blank">Google Cloud Console</a></li>
+                        <li>Create OAuth2 credentials for your application</li>
+                        <li>Download the JSON file or copy the token data</li>
+                        <li>Upload it here to enable YouTube API features</li>
+                    </ol>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">Upload Token JSON File</label>
+                    <div class="border border-2 border-dashed rounded p-3 text-center" 
+                         style="cursor: pointer; background: #f8f9fa;" 
+                         onclick="document.getElementById('tokenFile').click()"
+                         id="tokenUploadZone">
+                        <i class="fas fa-file-upload fa-2x text-muted mb-2"></i>
+                        <p class="mb-1"><strong>Click to upload token.json</strong></p>
+                        <small class="text-muted">Or drag and drop your token file here</small>
+                    </div>
+                    <input type="file" id="tokenFile" accept=".json" style="display: none;" onchange="handleTokenFileUpload()">
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">Or Paste Token JSON</label>
+                    <textarea class="form-control" id="tokenJson" rows="8" 
+                              placeholder='{"token": "ya29.a0...", "refresh_token": "1//0g8C...", "client_id": "...", "client_secret": "...", ...}'></textarea>
+                    <div class="form-text">Paste your complete token JSON data here</div>
+                </div>
+                
+                <div id="tokenUploadStatus" class="mb-3"></div>
+                
+                <div class="mb-3">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="validateToken" checked>
+                        <label class="form-check-label" for="validateToken">
+                            Validate token before saving
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="uploadToken()" id="uploadTokenBtn">
+                    <i class="fas fa-upload"></i> Upload Token
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Token Name Modal -->
+<div class="modal fade" id="editTokenNameModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-edit"></i> Edit Token Name
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label for="tokenAccountId" class="form-label">Account Name</label>
+                    <input type="text" class="form-control" id="tokenAccountId" placeholder="Enter account name">
+                    <div class="form-text">This name will help you identify the token</div>
+                </div>
+                <input type="hidden" id="editTokenId">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="saveTokenName()">
+                    <i class="fas fa-save"></i> Save Changes
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Token Details Modal -->
+<div class="modal fade" id="tokenDetailsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-info-circle"></i> Token Details
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="tokenDetailsContent">
+                    <div class="text-center py-5">
+                        <i class="fas fa-spinner fa-spin fa-2x text-muted mb-3"></i>
+                        <p class="text-muted">Loading token details...</p>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" onclick="useTokenInStream()" id="useTokenBtn">
+                    <i class="fas fa-broadcast-tower"></i> Use in Stream
+                </button>
+                <button type="button" class="btn btn-warning" onclick="refreshCurrentToken()" id="refreshTokenBtn">
+                    <i class="fas fa-sync-alt"></i> Refresh Token
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Token Validation Modal -->
+<div class="modal fade" id="tokenValidationModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title">
+                    <i class="fas fa-shield-alt"></i> Token Validation
+                </h5>
+            </div>
+            <div class="modal-body text-center">
+                <div id="validationContent">
+                    <div class="mb-4">
+                        <i id="validationIcon" class="fas fa-shield-alt fa-3x text-warning mb-3"></i>
+                        <h6 id="validationStatus">Validating token...</h6>
+                        <small id="validationDetails" class="text-muted">Please wait while we verify your token</small>
+                    </div>
+                    <div class="progress mb-3" style="height: 8px;">
+                        <div id="validationProgress" class="progress-bar bg-warning progress-bar-striped progress-bar-animated" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-danger" id="cancelValidationBtn" onclick="cancelValidation()">
+                    <i class="fas fa-times"></i> Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Refresh Progress Modal -->
+<div class="modal fade" id="refreshProgressModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h6 class="modal-title">
+                    <i class="fas fa-sync-alt fa-spin"></i> Refreshing Token
+                </h6>
+            </div>
+            <div class="modal-body text-center py-4">
+                <div class="mb-3">
+                    <i class="fas fa-cloud-download-alt fa-2x text-primary mb-3"></i>
+                    <p class="mb-1" id="refreshProgressText">Refreshing access token...</p>
+                    <small class="text-muted" id="refreshProgressDetails">This may take a few seconds</small>
+                </div>
+                <div class="progress" style="height: 6px;">
+                    <div id="refreshProgressBar" class="progress-bar bg-primary progress-bar-striped progress-bar-animated" style="width: 0%"></div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="cancelRefreshProgress()" id="cancelRefreshBtn">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.table-hover tbody tr:hover {
+    background-color: rgba(0,123,255,0.1);
+}
+.token-status-valid {
+    background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+}
+.token-status-expired {
+    background: linear-gradient(135deg, #ff416c 0%, #ff4b2b 100%);
+}
+.token-status-expiring {
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+}
+.token-card {
+    border-radius: 12px;
+    transition: all 0.3s ease;
+    border: none;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+}
+.token-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 5px 20px rgba(0,0,0,0.15);
+}
+.token-actions {
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+.token-card:hover .token-actions {
+    opacity: 1;
+}
+#tokenUploadZone {
+    transition: all 0.3s ease;
+}
+#tokenUploadZone:hover {
+    border-color: #007bff !important;
+    background: #e3f2fd !important;
+}
+#tokenUploadZone.drag-over {
+    border-color: #28a745 !important;
+    background: #d4edda !important;
+}
+.validation-success {
+    color: #28a745;
+}
+.validation-error {
+    color: #dc3545;
+}
+.validation-warning {
+    color: #ffc107;
+}
+.code-block {
+    background: #f8f9fa;
+    border: 1px solid #e9ecef;
+    border-radius: 6px;
+    padding: 12px;
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    max-height: 200px;
+    overflow-y: auto;
+}
+.toast {
+    z-index: 9999;
+}
+.refresh-status {
+    font-size: 0.85rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+    display: inline-block;
+}
+.refresh-status.success {
+    background-color: #d1f2d1;
+    color: #0f5132;
+}
+.refresh-status.error {
+    background-color: #f8d7da;
+    color: #721c24;
+}
+.refresh-status.warning {
+    background-color: #fff3cd;
+    color: #856404;
+}
+.editable-title {
+    cursor: pointer;
+    position: relative;
+    padding-right: 20px;
+}
+.editable-title:hover::after {
+    content: '\f303';
+    font-family: 'Font Awesome 5 Free';
+    font-weight: 900;
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 12px;
+    color: #6c757d;
+}
+</style>
+
+<script>
+let currentTokenId = null;
+let validationTimeout = null;
+let refreshController = null;
+let refreshTimeoutId = null;
+
+// Load tokens on page load
+document.addEventListener('DOMContentLoaded', function() {
+    loadTokens();
+    setupTokenUploadZone();
+    startTokenExpiryMonitoring();
+});
+
+// Setup drag and drop for token upload zone
+function setupTokenUploadZone() {
+    const uploadZone = document.getElementById('tokenUploadZone');
+    const fileInput = document.getElementById('tokenFile');
+    
+    if (!uploadZone || !fileInput) return;
+    
+    uploadZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadZone.classList.add('drag-over');
+    });
+    
+    uploadZone.addEventListener('dragleave', () => {
+        uploadZone.classList.remove('drag-over');
+    });
+    
+    uploadZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadZone.classList.remove('drag-over');
+        
+        const files = e.dataTransfer.files;
+        if (files.length > 0 && files[0].type === 'application/json') {
+            fileInput.files = files;
+            handleTokenFileUpload();
+        } else {
+            showNotification('Please drop a valid JSON file', 'error');
+        }
+    });
+}
+
+function loadTokens() {
+    const container = document.getElementById('tokens-container');
+    if (!container) return;
+    
+    container.innerHTML = `
+        <div class="text-center py-5">
+            <i class="fas fa-spinner fa-spin fa-2x text-muted mb-3"></i>
+            <p class="text-muted">Loading tokens...</p>
+        </div>
+    `;
+    
+    fetch('/api/tokens')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                renderTokens(data.tokens);
+            } else {
+                container.innerHTML = `
+                    <div class="text-center py-5">
+                        <i class="fas fa-exclamation-triangle fa-3x text-danger mb-3"></i>
+                        <p class="text-muted">Error loading tokens: ${data.error}</p>
+                        <button class="btn btn-primary" onclick="loadTokens()">
+                            <i class="fas fa-sync"></i> Retry
+                        </button>
+                    </div>
+                `;
+            }
+        })
+        .catch(error => {
+            console.error('Error loading tokens:', error);
+            container.innerHTML = `
+                <div class="text-center py-5">
+                    <i class="fas fa-exclamation-triangle fa-3x text-danger mb-3"></i>
+                    <p class="text-muted">Failed to load tokens</p>
+                    <button class="btn btn-primary" onclick="loadTokens()">
+                        <i class="fas fa-sync"></i> Retry
+                    </button>
+                </div>
+            `;
+        });
+}
+
+function renderTokens(tokens) {
+    const container = document.getElementById('tokens-container');
+    if (!container) return;
+    
+    if (tokens.length === 0) {
+        container.innerHTML = `
+            <div class="text-center py-5">
+                <i class="fas fa-key fa-3x text-muted mb-3"></i>
+                <p class="text-muted">No tokens found</p>
+                <p class="text-muted small">Upload a YouTube API token to enable streaming features</p>
+                <button class="btn btn-primary" onclick="showUploadTokenModal()">
+                    <i class="fas fa-plus"></i> Upload Your First Token
+                </button>
+            </div>
+        `;
+        return;
+    }
+    
+    container.innerHTML = `
+        <div class="row g-4">
+            ${tokens.map(token => {
+                const statusClass = getTokenStatusClass(token);
+                const statusText = getTokenStatusText(token);
+                const statusIcon = getTokenStatusIcon(token);
+                const refreshStatus = getTokenRefreshStatus(token);
+                
+                return `
+                    <div class="col-md-6 col-lg-4">
+                        <div class="card token-card">
+                            <div class="card-header ${statusClass} text-white d-flex justify-content-between align-items-center">
+                                <div>
+                                    <i class="fas ${statusIcon}"></i>
+                                    <strong>${statusText}</strong>
+                                </div>
+                                <div class="token-actions">
+                                    <button class="btn btn-sm btn-light" onclick="viewTokenDetails('${token.id}')" title="View Details">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-primary" onclick="editTokenName('${token.id}', '${token.account.replace(/'/g, "\\'")}')" title="Edit Name">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-info" onclick="refreshSingleToken('${token.id}')" title="Refresh Token" ${token.is_expired ? '' : 'disabled'}>
+                                        <i class="fas fa-sync-alt"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-danger" onclick="deleteToken('${token.id}')" title="Delete">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="card-body">
+                                <h6 class="card-title editable-title" onclick="editTokenName('${token.id}', '${token.account.replace(/'/g, "\\'")}')">
+                                    <i class="fas fa-user"></i> ${token.account || 'Unnamed Token'}
+                                </h6>
+                                <div class="mb-2">
+                                    <small class="text-muted">
+                                        <strong>ID:</strong> <code class="small">${token.id}</code>
+                                    </small>
+                                </div>
+                                <div class="mb-2">
+                                    <small class="text-muted">
+                                        <strong>Client ID:</strong> <code class="small">${token.client_id}</code>
+                                    </small>
+                                </div>
+                                <div class="mb-3">
+                                    <small class="text-muted">
+                                        <strong>Expires:</strong> ${token.expiry !== 'Unknown' ? new Date(token.expiry).toLocaleDateString() : 'Unknown'}
+                                    </small>
+                                </div>
+                                <div class="mb-2">
+                                    <small class="text-muted">
+                                        <strong>Uploaded:</strong> ${new Date(token.uploaded_at).toLocaleDateString()}
+                                    </small>
+                                </div>
+                                ${refreshStatus ? `<div class="mb-2">${refreshStatus}</div>` : ''}
+                            </div>
+                            <div class="card-footer bg-transparent">
+                                <div class="d-grid gap-2">
+                                    <button class="btn btn-primary btn-sm" onclick="useToken('${token.id}')" ${token.is_expired ? 'disabled' : ''}>
+                                        <i class="fas fa-broadcast-tower"></i> Use in Stream
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('')}
+        </div>
+    `;
+}
+
+function getTokenStatusClass(token) {
+    if (token.is_expired) return 'token-status-expired';
+    
+    if (token.expiry !== 'Unknown') {
+        const expiryDate = new Date(token.expiry);
+        const now = new Date();
+        const daysUntilExpiry = Math.ceil((expiryDate - now) / (1000 * 60 * 60 * 24));
+        
+        if (daysUntilExpiry <= 7) return 'token-status-expiring';
+    }
+    
+    return 'token-status-valid';
+}
+
+function getTokenStatusText(token) {
+    if (token.is_expired) return 'Expired';
+    
+    if (token.expiry !== 'Unknown') {
+        const expiryDate = new Date(token.expiry);
+        const now = new Date();
+        const daysUntilExpiry = Math.ceil((expiryDate - now) / (1000 * 60 * 60 * 24));
+        
+        if (daysUntilExpiry <= 0) return 'Expired';
+        if (daysUntilExpiry <= 7) return `Expires in ${daysUntilExpiry} day${daysUntilExpiry !== 1 ? 's' : ''}`;
+    }
+    
+    return 'Valid';
+}
+
+function getTokenStatusIcon(token) {
+    if (token.is_expired) return 'fa-times-circle';
+    
+    if (token.expiry !== 'Unknown') {
+        const expiryDate = new Date(token.expiry);
+        const now = new Date();
+        const daysUntilExpiry = Math.ceil((expiryDate - now) / (1000 * 60 * 60 * 24));
+        
+        if (daysUntilExpiry <= 7) return 'fa-exclamation-triangle';
+    }
+    
+    return 'fa-check-circle';
+}
+
+function getTokenRefreshStatus(token) {
+    if (token.last_refresh_attempt) {
+        const lastRefresh = new Date(token.last_refresh_attempt);
+        const now = new Date();
+        const hoursAgo = Math.floor((now - lastRefresh) / (1000 * 60 * 60));
+        
+        if (token.last_refresh_success) {
+            return `<small class="refresh-status success">✓ Refreshed ${hoursAgo}h ago</small>`;
+        } else {
+            return `<small class="refresh-status error">✗ Failed ${hoursAgo}h ago</small>`;
+        }
+    }
+    return null;
+}
+
+function showUploadTokenModal() {
+    const tokenFile = document.getElementById('tokenFile');
+    const tokenJson = document.getElementById('tokenJson');
+    const tokenUploadStatus = document.getElementById('tokenUploadStatus');
+    
+    if (tokenFile) tokenFile.value = '';
+    if (tokenJson) tokenJson.value = '';
+    if (tokenUploadStatus) tokenUploadStatus.innerHTML = '';
+    
+    const modal = new bootstrap.Modal(document.getElementById('uploadTokenModal'));
+    if (modal) modal.show();
+}
+
+function handleTokenFileUpload() {
+    const file = document.getElementById('tokenFile')?.files[0];
+    if (!file) return;
+    
+    if (file.type !== 'application/json') {
+        showNotification('Please select a valid JSON file', 'error');
+        return;
+    }
+    
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            const tokenData = JSON.parse(e.target.result);
+            const tokenJson = document.getElementById('tokenJson');
+            if (tokenJson) {
+                tokenJson.value = JSON.stringify(tokenData, null, 2);
+            }
+            showNotification('Token file loaded successfully', 'success');
+        } catch (error) {
+            showNotification('Invalid JSON file format', 'error');
+        }
+    };
+    reader.readAsText(file);
+}
+
+function uploadToken() {
+    const tokenFile = document.getElementById('tokenFile')?.files[0];
+    const tokenJson = document.getElementById('tokenJson')?.value;
+    const statusDiv = document.getElementById('tokenUploadStatus');
+    const uploadBtn = document.getElementById('uploadTokenBtn');
+    const validateToken = document.getElementById('validateToken')?.checked;
+    
+    if (!tokenFile && !tokenJson) {
+        if (statusDiv) {
+            statusDiv.innerHTML = '<div class="alert alert-warning">Please select a file or paste token JSON</div>';
+        }
+        return;
+    }
+    
+    if (uploadBtn) {
+        uploadBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading...';
+        uploadBtn.disabled = true;
+    }
+    
+    let tokenData;
+    try {
+        if (tokenFile) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    tokenData = JSON.parse(e.target.result);
+                    performTokenUpload(tokenData, statusDiv, uploadBtn, validateToken);
+                } catch (error) {
+                    if (statusDiv) {
+                        statusDiv.innerHTML = '<div class="alert alert-danger">Invalid JSON file format</div>';
+                    }
+                    resetUploadButton(uploadBtn);
+                }
+            };
+            reader.readAsText(tokenFile);
+        } else {
+            tokenData = JSON.parse(tokenJson);
+            performTokenUpload(tokenData, statusDiv, uploadBtn, validateToken);
+        }
+    } catch (error) {
+        if (statusDiv) {
+            statusDiv.innerHTML = '<div class="alert alert-danger">Invalid JSON format</div>';
+        }
+        resetUploadButton(uploadBtn);
+    }
+}
+
+function performTokenUpload(tokenData, statusDiv, uploadBtn, validateToken) {
+    if (validateToken) {
+        showTokenValidation(tokenData, statusDiv, uploadBtn);
+    } else {
+        uploadTokenDirectly(tokenData, statusDiv, uploadBtn);
+    }
+}
+
+function showTokenValidation(tokenData, statusDiv, uploadBtn) {
+    const modal = new bootstrap.Modal(document.getElementById('tokenValidationModal'));
+    modal.show();
+    
+    // Hide upload modal
+    const uploadModal = bootstrap.Modal.getInstance(document.getElementById('uploadTokenModal'));
+    if (uploadModal) uploadModal.hide();
+    
+    validateTokenData(tokenData)
+        .then(result => {
+            updateValidationUI(result, tokenData, statusDiv, uploadBtn);
+        })
+        .catch(error => {
+            updateValidationUI({
+                success: false,
+                error: error.message || 'Validation failed'
+            }, tokenData, statusDiv, uploadBtn);
+        });
+}
+
+function validateTokenData(tokenData) {
+    return new Promise((resolve, reject) => {
+        const validationIcon = document.getElementById('validationIcon');
+        const validationStatus = document.getElementById('validationStatus');
+        const validationDetails = document.getElementById('validationDetails');
+        const validationProgress = document.getElementById('validationProgress');
+        
+        // Step 1: Check required fields
+        setTimeout(() => {
+            if (validationProgress) validationProgress.style.width = '25%';
+            if (validationStatus) validationStatus.textContent = 'Checking required fields...';
+            
+            const requiredFields = ['token', 'refresh_token', 'client_id', 'client_secret'];
+            const missingFields = requiredFields.filter(field => !tokenData[field]);
+            
+            if (missingFields.length > 0) {
+                reject(new Error(`Missing required fields: ${missingFields.join(', ')}`));
+                return;
+            }
+            
+            // Step 2: Validate token format
+            setTimeout(() => {
+                if (validationProgress) validationProgress.style.width = '50%';
+                if (validationStatus) validationStatus.textContent = 'Validating token format...';
+                
+                if (!tokenData.token.startsWith('ya29.')) {
+                    reject(new Error('Invalid token format - should start with "ya29."'));
+                    return;
+                }
+                
+                if (!tokenData.client_id.endsWith('.apps.googleusercontent.com')) {
+                    reject(new Error('Invalid client_id format'));
+                    return;
+                }
+                
+                // Step 3: Check scopes
+                setTimeout(() => {
+                    if (validationProgress) validationProgress.style.width = '75%';
+                    if (validationStatus) validationStatus.textContent = 'Checking permissions...';
+                    
+                    const requiredScope = 'https://www.googleapis.com/auth/youtube.force-ssl';
+                    if (tokenData.scopes && !tokenData.scopes.includes(requiredScope)) {
+                        reject(new Error('Token missing required YouTube scope'));
+                        return;
+                    }
+                    
+                    // Step 4: Complete validation
+                    setTimeout(() => {
+                        if (validationProgress) validationProgress.style.width = '100%';
+                        if (validationStatus) validationStatus.textContent = 'Validation complete!';
+                        
+                        resolve({
+                            success: true,
+                            message: 'Token validation successful'
+                        });
+                    }, 500);
+                }, 500);
+            }, 500);
+        }, 500);
+    });
+}
+
+function updateValidationUI(result, tokenData, statusDiv, uploadBtn) {
+    const validationIcon = document.getElementById('validationIcon');
+    const validationStatus = document.getElementById('validationStatus');
+    const validationDetails = document.getElementById('validationDetails');
+    const validationProgress = document.getElementById('validationProgress');
+    const cancelBtn = document.getElementById('cancelValidationBtn');
+    
+    if (result.success) {
+        if (validationIcon) {
+            validationIcon.className = 'fas fa-check-circle fa-3x text-success mb-3';
+        }
+        if (validationStatus) {
+            validationStatus.textContent = 'Validation Successful!';
+            validationStatus.className = 'validation-success';
+        }
+        if (validationDetails) {
+            validationDetails.textContent = 'Token is valid and ready to use';
+        }
+        if (validationProgress) {
+            validationProgress.className = 'progress-bar bg-success';
+        }
+        if (cancelBtn) {
+            cancelBtn.innerHTML = '<i class="fas fa-check"></i> Continue Upload';
+            cancelBtn.className = 'btn btn-success';
+            cancelBtn.onclick = () => {
+                const modal = bootstrap.Modal.getInstance(document.getElementById('tokenValidationModal'));
+                if (modal) modal.hide();
+                uploadTokenDirectly(tokenData, statusDiv, uploadBtn);
+            };
+        }
+    } else {
+        if (validationIcon) {
+            validationIcon.className = 'fas fa-times-circle fa-3x text-danger mb-3';
+        }
+        if (validationStatus) {
+            validationStatus.textContent = 'Validation Failed';
+            validationStatus.className = 'validation-error';
+        }
+        if (validationDetails) {
+            validationDetails.textContent = result.error || 'Token validation failed';
+        }
+        if (validationProgress) {
+            validationProgress.className = 'progress-bar bg-danger';
+        }
+        if (cancelBtn) {
+            cancelBtn.innerHTML = '<i class="fas fa-times"></i> Close';
+            cancelBtn.className = 'btn btn-danger';
+            cancelBtn.onclick = () => {
+                const modal = bootstrap.Modal.getInstance(document.getElementById('tokenValidationModal'));
+                if (modal) modal.hide();
+                resetUploadButton(uploadBtn);
+                showUploadTokenModal();
+            };
+        }
+    }
+}
+
+function uploadTokenDirectly(tokenData, statusDiv, uploadBtn) {
+    if (statusDiv) {
+        statusDiv.innerHTML = '<div class="alert alert-info">Uploading token...</div>';
+    }
+    
+    const formData = new FormData();
+    formData.append('token_data', JSON.stringify(tokenData));
+    
+    fetch('/api/youtube/token', {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        resetUploadButton(uploadBtn);
+        
+        if (data.success) {
+            if (statusDiv) {
+                statusDiv.innerHTML = `<div class="alert alert-success">${data.message}</div>`;
+            }
+            showNotification('Token uploaded successfully!', 'success');
+            setTimeout(() => {
+                const modal = bootstrap.Modal.getInstance(document.getElementById('uploadTokenModal'));
+                if (modal) modal.hide();
+                loadTokens();
+            }, 1500);
+        } else {
+            if (statusDiv) {
+                statusDiv.innerHTML = `<div class="alert alert-danger">${data.error}</div>`;
+            }
+            showNotification(`Upload failed: ${data.error}`, 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Upload error:', error);
+        resetUploadButton(uploadBtn);
+        if (statusDiv) {
+            statusDiv.innerHTML = `<div class="alert alert-danger">Upload error: ${error.message}</div>`;
+        }
+        showNotification('Upload error occurred', 'error');
+    });
+}
+
+function resetUploadButton(uploadBtn) {
+    if (uploadBtn) {
+        uploadBtn.innerHTML = '<i class="fas fa-upload"></i> Upload Token';
+        uploadBtn.disabled = false;
+    }
+}
+
+function cancelValidation() {
+    const modal = bootstrap.Modal.getInstance(document.getElementById('tokenValidationModal'));
+    if (modal) modal.hide();
+    
+    if (validationTimeout) {
+        clearTimeout(validationTimeout);
+    }
+    
+    showUploadTokenModal();
+}
+
+function viewTokenDetails(tokenId) {
+    currentTokenId = tokenId;
+    const contentDiv = document.getElementById('tokenDetailsContent');
+    
+    if (contentDiv) {
+        contentDiv.innerHTML = `
+            <div class="text-center py-5">
+                <i class="fas fa-spinner fa-spin fa-2x text-muted mb-3"></i>
+                <p class="text-muted">Loading token details...</p>
+            </div>
+        `;
+    }
+    
+    fetch(`/api/tokens/${tokenId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                displayTokenDetails(data, tokenId);
+                const modal = new bootstrap.Modal(document.getElementById('tokenDetailsModal'));
+                if (modal) modal.show();
+            } else {
+                if (contentDiv) {
+                    contentDiv.innerHTML = `<div class="alert alert-danger">${data.error}</div>`;
+                }
+            }
+        })
+        .catch(error => {
+            console.error('Error loading token details:', error);
+            if (contentDiv) {
+                contentDiv.innerHTML = `<div class="alert alert-danger">Error loading token details</div>`;
+            }
+        });
+}
+
+function displayTokenDetails(data, tokenId) {
+    const contentDiv = document.getElementById('tokenDetailsContent');
+    if (!contentDiv) return;
+    
+    const tokenData = data.token_data;
+    const isExpired = isTokenExpired(tokenData.expiry);
+    
+    contentDiv.innerHTML = `
+        <div class="row">
+            <div class="col-md-6">
+                <h6><i class="fas fa-info-circle"></i> Token Information</h6>
+                <table class="table table-sm table-borderless">
+                    <tr>
+                        <td><strong>Token ID:</strong></td>
+                        <td><code>${tokenId}</code></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Account:</strong></td>
+                        <td>${tokenData.account || 'Unknown'}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Client ID:</strong></td>
+                        <td><code class="small">${tokenData.client_id}</code></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Status:</strong></td>
+                        <td>
+                            <span class="badge ${isExpired ? 'bg-danger' : 'bg-success'}">
+                                <i class="fas ${isExpired ? 'fa-times-circle' : 'fa-check-circle'}"></i>
+                                ${isExpired ? 'Expired' : 'Valid'}
+                            </span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>Expires:</strong></td>
+                        <td class="${isExpired ? 'text-danger' : 'text-success'}">
+                            ${tokenData.expiry ? new Date(tokenData.expiry).toLocaleString() : 'Unknown'}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>Scopes:</strong></td>
+                        <td>
+                            <span class="badge bg-info">
+                                ${tokenData.scopes ? tokenData.scopes.length : 0} scope${(tokenData.scopes?.length !== 1) ? 's' : ''}
+                            </span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>Uploaded:</strong></td>
+                        <td>${new Date(data.uploaded_at).toLocaleString()}</td>
+                    </tr>
+                </table>
+            </div>
+            <div class="col-md-6">
+                <h6><i class="fas fa-shield-alt"></i> Security & Permissions</h6>
+                <div class="mb-3">
+                    <small class="text-muted"><strong>Refresh Token:</strong></small><br>
+                    <code class="small">${tokenData.refresh_token ? tokenData.refresh_token.substring(0, 20) + '...' : 'Not available'}</code>
+                </div>
+                <div class="mb-3">
+                    <small class="text-muted"><strong>Scopes:</strong></small>
+                    <div class="mt-1">
+                        ${tokenData.scopes ? tokenData.scopes.map(scope => 
+                            `<span class="badge bg-secondary small me-1 mb-1">${scope.split('/').pop()}</span>`
+                        ).join('') : '<span class="text-muted">No scopes available</span>'}
+                    </div>
+                </div>
+                ${isExpired ? `
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        <strong>Token Expired!</strong><br>
+                        This token has expired and needs to be refreshed or replaced.
+                        <div class="mt-2">
+                            <button class="btn btn-sm btn-warning" onclick="refreshCurrentToken()">
+                                <i class="fas fa-sync-alt"></i> Try Refresh
+                            </button>
+                        </div>
+                    </div>
+                ` : ''}
+            </div>
+        </div>
+        
+        <hr>
+        
+        <div class="mb-3">
+            <h6><i class="fas fa-code"></i> Raw Token Data</h6>
+            <div class="code-block">
+                ${JSON.stringify(tokenData, null, 2)}
+            </div>
+        </div>
+    `;
+}
+
+function isTokenExpired(expiry) {
+    if (!expiry) return false;
+    try {
+        return new Date(expiry) <= new Date();
+    } catch {
+        return false;
+    }
+}
+
+// Edit Token Name Functions
+function editTokenName(tokenId, currentName) {
+    // Set current values
+    document.getElementById('editTokenId').value = tokenId;
+    document.getElementById('tokenAccountId').value = currentName;
+    
+    // Show modal
+    const modal = new bootstrap.Modal(document.getElementById('editTokenNameModal'));
+    modal.show();
+}
+
+function saveTokenName() {
+    const tokenId = document.getElementById('editTokenId').value;
+    const accountName = document.getElementById('tokenAccountId').value.trim();
+    
+    if (!accountName) {
+        showNotification('Account name cannot be empty', 'warning');
+        return;
+    }
+    
+    // Show loading
+    const saveBtn = document.querySelector('#editTokenNameModal .btn-primary');
+    const originalText = saveBtn.innerHTML;
+    saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+    saveBtn.disabled = true;
+    
+    // Send update request
+    fetch(`/api/tokens/${tokenId}`, {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            account: accountName
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        // Reset button
+        saveBtn.innerHTML = originalText;
+        saveBtn.disabled = false;
+        
+        if (data.success) {
+            showNotification('Token name updated successfully', 'success');
+            
+            // Close modal
+            const modal = bootstrap.Modal.getInstance(document.getElementById('editTokenNameModal'));
+            modal.hide();
+            
+            // Refresh token list
+            loadTokens();
+        } else {
+            showNotification('Error: ' + data.error, 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error updating token name:', error);
+        
+        // Reset button
+        saveBtn.innerHTML = originalText;
+        saveBtn.disabled = false;
+        
+        showNotification('Error updating token name', 'error');
+    });
+}
+
+// PERBAIKAN UTAMA: Enhanced refresh token function
+function refreshCurrentToken() {
+    // Validasi currentTokenId
+    if (!currentTokenId) {
+        showNotification('No token selected for refresh', 'error');
+        console.error('refreshCurrentToken called but currentTokenId is null');
+        return;
+    }
+    
+    console.log('Starting refresh for token:', currentTokenId);
+    
+    // Show progress modal
+    showRefreshProgressModal();
+    
+    // Setup abort controller untuk timeout
+    refreshController = new AbortController();
+    refreshTimeoutId = setTimeout(() => {
+        if (refreshController) {
+            refreshController.abort();
+        }
+    }, 45000); // 45 second timeout
+    
+    // Update progress
+    updateRefreshProgress(25, 'Contacting Google OAuth servers...');
+    
+    fetch(`/api/tokens/${currentTokenId}/refresh`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        signal: refreshController.signal,
+        body: JSON.stringify({
+            token_id: currentTokenId,
+            timestamp: new Date().toISOString()
+        })
+    })
+    .then(async response => {
+        clearTimeout(refreshTimeoutId);
+        updateRefreshProgress(50, 'Processing response...');
+        
+        console.log('Refresh response status:', response.status);
+        
+        if (!response.ok) {
+            const errorText = await response.text();
+            console.error('HTTP Error:', response.status, errorText);
+            throw new Error(`Server error (${response.status}): ${errorText || 'Unknown error'}`);
+        }
+        
+        const contentType = response.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) {
+            const responseText = await response.text();
+            console.error('Non-JSON response:', responseText);
+            throw new Error('Server returned invalid response format');
+        }
+        
+        return response.json();
+    })
+    .then(data => {
+        console.log('Refresh response data:', data);
+        updateRefreshProgress(75, 'Updating token data...');
+        
+        setTimeout(() => {
+            hideRefreshProgressModal();
+            
+            if (data.success) {
+                updateRefreshProgress(100, 'Refresh complete!');
+                showNotification(data.message || 'Token refreshed successfully', 'success');
+                
+                console.log('Token refresh successful');
+                
+                // Update UI dengan data baru jika tersedia
+                if (data.token_data) {
+                    displayTokenDetails({
+                        success: true,
+                        token_data: data.token_data,
+                        uploaded_at: data.uploaded_at || new Date().toISOString()
+                    }, currentTokenId);
+                } else {
+                    // Reload details jika data tidak disertakan
+                    setTimeout(() => viewTokenDetails(currentTokenId), 500);
+                }
+                
+                // Refresh token list
+                loadTokens();
+                
+            } else {
+                console.error('Refresh failed:', data.error);
+                const errorMessage = data.error || 'Unknown refresh error occurred';
+                showNotification(`Refresh failed: ${errorMessage}`, 'error');
+                
+                // Handle specific error types
+                if (data.error_code === 'REFRESH_TOKEN_EXPIRED' || data.error_code === 'INVALID_GRANT') {
+                    setTimeout(() => {
+                        if (confirm('The refresh token has expired and cannot be renewed automatically. You need to re-authenticate.\n\nWould you like to upload a new token?')) {
+                            const modal = bootstrap.Modal.getInstance(document.getElementById('tokenDetailsModal'));
+                            if (modal) modal.hide();
+                            showUploadTokenModal();
+                        }
+                    }, 2000);
+                } else if (data.error_code === 'NETWORK_ERROR') {
+                    showRetryOption();
+                }
+            }
+        }, 1000);
+    })
+    .catch(error => {
+        clearTimeout(refreshTimeoutId);
+        hideRefreshProgressModal();
+        
+        console.error('Refresh token error:', error);
+        
+        let errorMessage = 'Failed to refresh token';
+        
+        if (error.name === 'AbortError') {
+            errorMessage = 'Request timed out after 45 seconds';
+            console.error('Refresh request timed out');
+        } else if (error.message.includes('Failed to fetch')) {
+            errorMessage = 'Network connection error - please check your internet';
+            console.error('Network error during refresh');
+        } else if (error.message.includes('Server error')) {
+            errorMessage = error.message;
+        } else {
+            errorMessage = `Refresh error: ${error.message}`;
+        }
+        
+        showNotification(errorMessage, 'error', 8000);
+        showRetryOption();
+    })
+    .finally(() => {
+        // Cleanup
+        refreshController = null;
+        if (refreshTimeoutId) {
+            clearTimeout(refreshTimeoutId);
+            refreshTimeoutId = null;
+        }
+    });
+}
+
+// Fungsi untuk refresh token individual dari card
+function refreshSingleToken(tokenId) {
+    currentTokenId = tokenId;
+    refreshCurrentToken();
+}
+
+// Fungsi untuk menampilkan modal progress refresh
+function showRefreshProgressModal() {
+    const modal = new bootstrap.Modal(document.getElementById('refreshProgressModal'), {
+        backdrop: 'static',
+        keyboard: false
+    });
+    modal.show();
+    
+    // Reset progress
+    updateRefreshProgress(0, 'Initializing refresh...');
+}
+
+function hideRefreshProgressModal() {
+    const modal = bootstrap.Modal.getInstance(document.getElementById('refreshProgressModal'));
+    if (modal) {
+        modal.hide();
+    }
+}
+
+function updateRefreshProgress(percentage, text, details = null) {
+    const progressBar = document.getElementById('refreshProgressBar');
+    const progressText = document.getElementById('refreshProgressText');
+    const progressDetails = document.getElementById('refreshProgressDetails');
+    
+    if (progressBar) {
+        progressBar.style.width = `${percentage}%`;
+    }
+    if (progressText) {
+        progressText.textContent = text;
+    }
+    if (progressDetails && details) {
+        progressDetails.textContent = details;
+    }
+}
+
+function cancelRefreshProgress() {
+    if (refreshController) {
+        refreshController.abort();
+    }
+    if (refreshTimeoutId) {
+        clearTimeout(refreshTimeoutId);
+    }
+    hideRefreshProgressModal();
+    showNotification('Refresh cancelled by user', 'warning');
+}
+
+function showRetryOption() {
+    setTimeout(() => {
+        if (confirm('Token refresh failed. Would you like to try again?')) {
+            refreshCurrentToken();
+        }
+    }, 2000);
+}
+
+// Token expiry monitoring
+function startTokenExpiryMonitoring() {
+    // Check immediately
+    checkTokenExpiry();
+    
+    // Check every 5 minutes
+    setInterval(checkTokenExpiry, 5 * 60 * 1000);
+}
+
+function checkTokenExpiry() {
+    fetch('/api/tokens')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success && data.tokens) {
+                data.tokens.forEach(token => {
+                    if (token.expiry && token.expiry !== 'Unknown' && !token.is_expired) {
+                        const expiryDate = new Date(token.expiry);
+                        const now = new Date();
+                        const minutesUntilExpiry = (expiryDate - now) / (1000 * 60);
+                        
+                        // Auto refresh jika akan expired dalam 30 menit
+                        if (minutesUntilExpiry > 0 && minutesUntilExpiry <= 30) {
+                            console.log(`Auto-refreshing token ${token.id} (expires in ${minutesUntilExpiry.toFixed(1)} minutes)`);
+                            autoRefreshToken(token.id);
+                        }
+                    }
+                });
+            }
+        })
+        .catch(error => console.error('Error checking token expiry:', error));
+}
+
+function autoRefreshToken(tokenId) {
+    fetch(`/api/tokens/${tokenId}/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            token_id: tokenId,
+            auto_refresh: true,
+            timestamp: new Date().toISOString()
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            console.log(`Token ${tokenId} auto-refreshed successfully`);
+            showNotification(`Token auto-refreshed (${tokenId.substring(0, 8)}...)`, 'info', 3000);
+            loadTokens(); // Refresh the token list
+        } else {
+            console.warn(`Auto-refresh failed for token ${tokenId}:`, data.error);
+        }
+    })
+    .catch(error => {
+        console.error(`Auto-refresh error for token ${tokenId}:`, error);
+    });
+}
+
+function useToken(tokenId) {
+    // Store the selected token ID
+    if (typeof(Storage) !== "undefined") {
+        localStorage.setItem('selectedTokenId', tokenId);
+        showNotification('Token selected for stream creation', 'success');
+        
+        // Redirect to dashboard
+        window.location.href = '/#create-stream';
+    } else {
+        showNotification('Browser storage not supported', 'error');
+    }
+}
+
+function useTokenInStream() {
+    if (currentTokenId) {
+        useToken(currentTokenId);
+    }
+}
+
+function deleteToken(tokenId) {
+    const tokenElement = document.querySelector(`[onclick*="${tokenId}"]`)?.closest('.col-md-6, .col-lg-4');
+    const tokenName = tokenElement?.querySelector('.card-title')?.textContent?.trim() || tokenId;
+    
+    if (confirm(`Delete token for "${tokenName}"?\n\nThis action cannot be undone and will remove the token from all associated streams.`)) {
+        showLoading();
+        
+        fetch(`/api/tokens/${tokenId}`, {
+            method: 'DELETE'
+        })
+        .then(response => response.json())
+        .then(data => {
+            hideLoading();
+            if (data.success) {
+                showNotification('Token deleted successfully', 'success');
+                loadTokens();
+            } else {
+                showNotification('Error: ' + data.error, 'error');
+            }
+        })
+        .catch(error => {
+            hideLoading();
+            console.error('Error deleting token:', error);
+            showNotification('Error deleting token', 'error');
+        });
+    }
+}
+
+function refreshTokenList() {
+    loadTokens();
+    showNotification('Token list refreshed', 'info', 2000);
+}
+
+// Enhanced notification system
+function showNotification(message, type = 'info', duration = 5000) {
+    // Remove existing notifications
+    const existingToasts = document.querySelectorAll('.toast');
+    existingToasts.forEach(toast => toast.remove());
+    
+    const colorClass = {
+        'success': 'bg-success',
+        'error': 'bg-danger',
+        'warning': 'bg-warning',
+        'info': 'bg-info'
+    }[type] || 'bg-info';
+    
+    const iconClass = {
+        'success': 'fa-check-circle',
+        'error': 'fa-exclamation-triangle',
+        'warning': 'fa-exclamation-circle',
+        'info': 'fa-info-circle'
+    }[type] || 'fa-info-circle';
+    
+    const toast = document.createElement('div');
+    toast.className = `toast position-fixed top-0 end-0 m-3`;
+    toast.style.zIndex = '9999';
+    toast.innerHTML = `
+        <div class="toast-header ${colorClass} text-white">
+            <i class="fas ${iconClass} me-2"></i>
+            <strong class="me-auto">Token Manager</strong>
+            <small class="text-white-50">${new Date().toLocaleTimeString()}</small>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast"></button>
+        </div>
+        <div class="toast-body">
+            ${message}
+        </div>
+    `;
+    
+    document.body.appendChild(toast);
+    
+    const bsToast = new bootstrap.Toast(toast, {
+        autohide: true,
+        delay: duration
+    });
+    bsToast.show();
+    
+    toast.addEventListener('hidden.bs.toast', () => {
+        toast.remove();
+    });
+}
+
+// Loading utilities
+function showLoading() {
+    const loadingDiv = document.createElement('div');
+    loadingDiv.id = 'global-loading';
+    loadingDiv.className = 'position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center';
+    loadingDiv.style.backgroundColor = 'rgba(0,0,0,0.5)';
+    loadingDiv.style.zIndex = '9998';
+    loadingDiv.innerHTML = `
+        <div class="bg-white p-4 rounded shadow text-center">
+            <i class="fas fa-spinner fa-spin fa-2x text-primary mb-3"></i>
+            <p class="mb-0">Processing...</p>
+        </div>
+    `;
+    document.body.appendChild(loadingDiv);
+}
+
+function hideLoading() {
+    const loadingDiv = document.getElementById('global-loading');
+    if (loadingDiv) {
+        loadingDiv.remove();
+    }
+}
+
+// Initialize on load
+console.log('✅ Enhanced Token Manager with improved refresh functionality loaded successfully');
+</script>
+{% endblock %}
